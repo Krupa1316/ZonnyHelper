@@ -29,6 +29,7 @@ try:
     import psutil
     _PSUTIL = True
 except ImportError:
+    psutil = None  # keep the name defined so it can be checked and patched
     _PSUTIL = False
 
 try:
