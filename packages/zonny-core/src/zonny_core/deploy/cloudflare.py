@@ -346,12 +346,11 @@ def auto_publish(
         subdomain = f"p{port}"
         final_hostname = f"{subdomain}.{base_domain}"
 
-    # Split into subdomain + domain
+    # The zone lookup below needs the registered domain (last two labels)
     parts = final_hostname.split(".")
     if len(parts) < 2:
         raise PublishError(f"Invalid hostname '{final_hostname}'. Expected: subdomain.domain.tld")
     domain = ".".join(parts[-2:])
-    subdomain_part = ".".join(parts[:-2]) or parts[0]
 
     _step(2, f"Publishing to: https://{final_hostname}", "ok")
 

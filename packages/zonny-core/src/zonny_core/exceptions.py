@@ -21,7 +21,7 @@ class LLMError(ZonnyError):
     """Raised when an LLM provider call fails (network, auth, quota, etc.)."""
 
 
-class LLMProviderNotAvailable(LLMError):
+class LLMProviderNotAvailable(LLMError):  # noqa: N818 - public name, used by published zonny-ai
     """Raised when the configured provider cannot be reached."""
 
 

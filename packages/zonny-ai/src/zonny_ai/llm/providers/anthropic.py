@@ -79,7 +79,6 @@ class AnthropicProvider(BaseLLMProvider):
             if system:
                 kwargs["system"] = system
             with client.messages.stream(**kwargs) as stream_ctx:
-                for text in stream_ctx.text_stream:
-                    yield text
+                yield from stream_ctx.text_stream
         except Exception as exc:
             raise LLMError(f"Anthropic streaming call failed: {exc}") from exc

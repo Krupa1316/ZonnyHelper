@@ -7,9 +7,13 @@ AI-powered semantic enrichment is in zonny-ai (Condition 4).
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 from rich.console import Console
+
+if TYPE_CHECKING:
+    from zonny_core.tree.builder import Tree
 
 app = typer.Typer(
     name="tree",
@@ -57,7 +61,7 @@ def build(
     # Parse languages list
     lang_list = None
     if languages:
-        lang_list = [l.strip() for l in languages.split(",")]
+        lang_list = [lang.strip() for lang in languages.split(",")]
 
     # Build tree
     with console.status("[bold green]Building entity tree...[/bold green]"):

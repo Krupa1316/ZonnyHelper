@@ -729,31 +729,37 @@ def _detect_service_type(root: Path, language: str, framework: str, text: str, p
     return "web"
 
 
+# Files that mark a sub-directory as an app of its own when detecting monorepos
+_APP_MANIFESTS = (
+    "package.json",
+    "pyproject.toml",
+    "Cargo.toml",
+    "composer.json",
+    "pubspec.yaml",
+    "go.mod",
+    "Gemfile",
+)
+
+_MONOREPO_SKIP_DIRS = frozenset(
+    {"node_modules", ".git", "__pycache__", ".venv", "dist", "build", "target"}
+)
+
+
 def _is_monorepo(root: Path, language: str) -> bool:  # noqa: ARG001
     """Return True when >=2 sub-directories each contain an app manifest.
 
     Intentionally language-agnostic: detects monorepos even when the root
     directory itself has no manifest (bare monorepo root with sub-packages).
     """
-    _ALL_MANIFESTS = [
-        "package.json",
-        "pyproject.toml",
-        "Cargo.toml",
-        "composer.json",
-        "pubspec.yaml",
-        "go.mod",
-        "Gemfile",
-    ]
-    _SKIP = {"node_modules", ".git", "__pycache__", ".venv", "dist", "build", "target"}
 
     def _has_app_manifest(d: Path) -> bool:
-        return any((d / m).exists() for m in _ALL_MANIFESTS) or bool(list(d.glob("*.csproj")))
+        return any((d / m).exists() for m in _APP_MANIFESTS) or bool(list(d.glob("*.csproj")))
 
     count = sum(
         1
         for d in root.iterdir()
         if d.is_dir()
-        and d.name not in _SKIP
+        and d.name not in _MONOREPO_SKIP_DIRS
         and not d.name.startswith(".")
         and _has_app_manifest(d)
     )
@@ -762,12 +768,11 @@ def _is_monorepo(root: Path, language: str) -> bool:  # noqa: ARG001
 
 def _detect_monorepo_services(root: Path) -> list[DeployProfile]:
     """Scan each top-level sub-directory that looks like an independent app."""
-    _SKIP = {"node_modules", ".git", "__pycache__", ".venv", "dist", "build", "target"}
     services: list[DeployProfile] = []
     for subdir in sorted(root.iterdir()):
         if not subdir.is_dir():
             continue
-        if subdir.name.startswith(".") or subdir.name in _SKIP:
+        if subdir.name.startswith(".") or subdir.name in _MONOREPO_SKIP_DIRS:
             continue
         # Must have at least one language signal to qualify as a service
         has_signal = (

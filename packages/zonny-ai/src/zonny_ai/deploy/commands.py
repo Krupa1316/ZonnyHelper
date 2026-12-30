@@ -9,6 +9,7 @@ Adds AI commands based on the four conditions:
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 from rich.console import Console
@@ -17,6 +18,9 @@ from zonny_ai.deploy.planner import run_planner
 from zonny_ai.llm.router import get_provider
 from zonny_core.config.loader import load_config
 from zonny_core.utils.output import error, print_panel, success
+
+if TYPE_CHECKING:
+    from zonny_core.deploy.profile import DeployProfile
 
 app = typer.Typer(
     name="deploy",
@@ -417,7 +421,6 @@ def auto_cmd(
 
     max_att = _deploy_cfg.max_attempts if _deploy_cfg else 3
     hc_path = _deploy_cfg.health_check_path if _deploy_cfg else "/health"
-    hc_retries = _deploy_cfg.health_check_retries if _deploy_cfg else 5
     auto_rb = _deploy_cfg.auto_rollback if _deploy_cfg else True
 
     attempt = 0
@@ -569,7 +572,7 @@ def auto_cmd(
         raise typer.Exit(1)
 
 
-def _attempt_rollback(target: str, profile: DeployProfile, console) -> None:  # type: ignore[type-arg]
+def _attempt_rollback(target: str, profile: DeployProfile, console) -> None:
     """Best-effort rollback to the last known-good state for *target*."""
     import subprocess  # noqa: PLC0415
 
@@ -593,7 +596,7 @@ def _attempt_rollback(target: str, profile: DeployProfile, console) -> None:  # 
             console.print(f"  [yellow]Rollback step failed: {exc}[/yellow]")
 
 
-def _resolve_ambiguity(profile: DeployProfile, llm, console) -> None:  # type: ignore[type-arg]
+def _resolve_ambiguity(profile: DeployProfile, llm, console) -> None:
     """Inline C1 resolution — updates profile in-place."""
     import json as _json  # noqa: PLC0415
 

@@ -97,8 +97,6 @@ def extract_entities(tree: Any, file: str, language: str) -> list[Entity]:
     Returns:
         List of extracted entities
     """
-    from zonny_core.tree.builder import Entity
-
     entities: list[Entity] = []
     root = tree.root_node
 

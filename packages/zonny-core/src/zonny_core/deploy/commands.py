@@ -635,14 +635,7 @@ def cloudflare_cmd(
     # -- Run automation -------------------------------------------------------
     console.print(f"\n[bold]Publishing localhost:{resolved_port} via Cloudflare Tunnel[/bold]\n")
 
-    status_icons = {
-        "running": "[cyan]...[/cyan]",
-        "ok": "[green]ok[/green]",
-        "error": "[red]FAIL[/red]",
-    }
-
     def _step(n: int, desc: str, status: str) -> None:
-        icon = status_icons.get(status, "")
         if status == "running":
             console.print(f"  [dim][{n}/6][/dim] {desc}")
         elif status == "ok":

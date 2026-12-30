@@ -15,16 +15,10 @@ Roadmap extension (see DEPLOYER_ROADMAP.md):
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-
-try:
-    import tomllib
-except ImportError:
-    pass  # type: ignore[no-redef]
-
-import json
 
 
 @dataclass
