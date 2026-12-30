@@ -16,10 +16,10 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -27,15 +27,18 @@ jobs:
       - name: Install dependencies
         run: |
           pip install --upgrade pip
-          pip install -e ".[dev,anthropic,openai,gemini]"
+          pip install \
+            -e "packages/zonny-core[dev]" \
+            -e "packages/zonny-ai[dev,anthropic,openai,gemini]" \
+            -e packages/zonny
 
       - name: Run tests with coverage
-        run: |
-          pytest tests/ -v --tb=short --cov=zonny_helper --cov-report=term-missing --cov-report=xml
+        # The packages to measure are set in the root pyproject.toml (pytest addopts).
+        run: pytest tests/ --tb=short --cov-report=xml
 
       - name: Upload coverage report
         if: matrix.python-version == '3.13'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: coverage-report
           path: coverage.xml
@@ -45,10 +48,10 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -57,20 +60,20 @@ jobs:
         run: pip install ruff
 
       - name: Check formatting
-        run: ruff format --check src/ tests/
+        run: ruff format --check packages/ tests/
 
       - name: Lint
-        run: ruff check src/ tests/
+        run: ruff check packages/ tests/
 
   typecheck:
     name: Type Check
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -78,9 +81,8 @@ jobs:
       - name: Install with mypy
         run: |
           pip install --upgrade pip
-          pip install -e ".[dev]"
-          pip install mypy
+          pip install -e "packages/zonny-core[dev]" -e "packages/zonny-ai[dev]"
 
       - name: Run mypy
-        run: mypy src/zonny_helper/ --ignore-missing-imports
+        run: mypy packages/zonny-core/src packages/zonny-ai/src
         continue-on-error: true  # Type errors are warnings for now
