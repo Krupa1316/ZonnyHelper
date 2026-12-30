@@ -1,126 +1,33 @@
-# Zonny-Helper
+# Zonny Helper: a command-line tool for deployment, git and codebase mapping
 
 [![PyPI](https://img.shields.io/pypi/v/zonny.svg)](https://pypi.org/project/zonny/)
 [![MIT License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://python.org)
 [![Status: Beta](https://img.shields.io/badge/status-beta-yellow.svg)](https://pypi.org/project/zonny/)
 
-> **We are looking contributors.**
-> If you try Zonny and run into anything — bugs, confusing output, missing features — please [open an issue](https://github.com/Saridena/zonny/issues).
+> **We are looking for contributors.**
+> If you try Zonny and run into anything — bugs, confusing output, missing features — please [open an issue](https://github.com/Krupa1316/ZonnyHelper/issues).
 > If you want to contribute code, see the [Contributing](#contributing) section at the bottom.
 
 ---
 
-A developer CLI for deploying applications, automating git workflows, and mapping codebases — with optional AI assistance from any provider you already use.
+Zonny Helper takes a project from source code to a running deployment. It scans your code to detect the language, framework, port and databases, generates the deployment files, and runs them. It also writes commit messages, pull request descriptions and changelogs, and builds a map of your codebase.
 
-```
+```bash
 pip install zonny
+
+zonny deploy scan .       # detect the stack
+zonny deploy generate     # write the deployment files
+zonny deploy run          # deploy with live logs
 ```
 
-## What's Coming Next
+**What you can do with it**
 
-These features are designed and partially scoped — they are the highest-value things left to build. If any of these match something you want to work on, open an issue and let's talk.
-
----
-
-### `zonny deploy plan` (AI strategy advisor)
-
-The missing step between `scan` and `generate`. Today you run `scan` which produces a profile, then choose a target yourself. `plan` will read the profile and the environment (`zonny deploy env`) together and use AI to recommend the best deploy strategy — including why, what trade-offs exist, and what prerequisites are needed.
-
-```bash
-zonny deploy plan
-# Output: recommended target, alternatives ranked, one-line reason for each
-# Writes: .zonny/deploy-plan.json (already read by `generate` if present)
-```
-
-The `generate` command already reads `.zonny/deploy-plan.json` if it exists — the planner just needs to write it.
-
-**Contribution area:** `packages/zonny-ai/src/zonny_ai/deploy/planner.py` — the stub is there, needs the prompt and the output schema.
-
----
-
-### `zonny deploy diagnose` (AI root cause from failed deployments)
-
-Different from `zonny git whybroke` (which reads CI logs). `diagnose` reads `.zonny/last-error.log` — the file written by `zonny deploy run` on failure — and asks the AI what went wrong at the infrastructure level: missing env vars, port conflicts, image pull failures, OOM kills, etc.
-
-```bash
-zonny deploy diagnose
-# Reads: .zonny/last-error.log (written automatically on deploy failure)
-# Output: root cause, specific fix command or config change, optional auto-patch
-```
-
-The log file and the deploy profile together give the AI enough context to give specific, actionable answers rather than generic advice.
-
-**Contribution area:** `packages/zonny-ai/src/zonny_ai/deploy/commands.py` — `diagnose` command + prompt in `packages/zonny-ai/src/zonny_ai/llm/prompts.py`.
-
----
-
-### `zonny deploy nginx` (Nginx Proxy Manager integration)
-
-A companion to `zonny deploy cloudflare` for people running their own servers. If you have Nginx Proxy Manager running (common on home servers and VPS setups), Zonny should be able to create the proxy host automatically via NPM's REST API — same automation, different backend.
-
-```bash
-zonny deploy nginx --port 8000 --domain app.yourdomain.com --npm-url http://localhost:81
-```
-
-One-time setup:
-```bash
-zonny config set nginx.url http://localhost:81
-zonny config set nginx.email admin@yourdomain.com
-zonny config set nginx.password yourpassword
-```
-
-Then a single command creates the proxy host, sets up SSL via Let's Encrypt, and prints the live URL — no manual NPM UI interaction.
-
-**Contribution area:** New file `packages/zonny-core/src/zonny_core/deploy/nginx.py` + command registration in `deploy/commands.py`.
-
----
-
-### `zonny tree enrich` (AI semantic labeling)
-
-`zonny tree build` gives you the structural skeleton — functions, classes, imports. `enrich` goes further: it reads the entity tree and uses AI to label the *purpose and flow* of each entity. What does this function actually do? What domain concept does it represent? Which entities form a logical pipeline?
-
-```bash
-zonny tree build
-zonny tree enrich
-# Adds semantic labels, flow tags, and domain classification to .zonny/tree.json
-# Enables natural language queries and agent context output
-```
-
-Without enrichment, `query` and `context` (below) operate on structure only. With enrichment, they operate on meaning.
-
-**Contribution area:** `packages/zonny-ai/src/zonny_ai/tree/` — enrichment loop, chunking strategy, prompt design.
-
----
-
-### `zonny tree query` (natural language questions)
-
-Once the tree is built (and optionally enriched), ask questions in plain English:
-
-```bash
-zonny tree query "what writes to the transactions table?"
-zonny tree query "what is called before sendEmail?"
-zonny tree query "which functions handle authentication?"
-```
-
-The command converts the question to a structured lookup over the entity graph, optionally using AI to interpret ambiguous queries. Results show entity names, file paths, and line numbers.
-
-**Contribution area:** `packages/zonny-ai/src/zonny_ai/tree/commands.py` — the command skeleton exists, needs the query engine and prompt.
-
----
-
-### `zonny tree context` (AI agent context document)
-
-A compressed, token-efficient representation of the codebase designed to be injected into an AI agent's context window. Instead of feeding raw source files, this outputs a structured document that covers every file's purpose, key entities, and relationships — in a fraction of the tokens.
-
-```bash
-zonny tree context --output context.md
-zonny tree context --format json --max-tokens 8000
-```
-
-The output is optimised for agents: it omits implementation details and focuses on interfaces, data flows, and architectural boundaries. Useful for giving an AI assistant a working understanding of an unfamiliar codebase instantly.
-
-**Contribution area:** New subcommand under `zonny tree`. Needs a compression strategy and a format spec that balances coverage against token budget.
+- **Deploy** to Docker, Docker Compose, Kubernetes, Helm, AWS, Cloud Run, Fly.io, Railway or a plain server
+- **Publish a local app** to the internet through a Cloudflare Tunnel
+- **Automate git** with AI commit messages, pull request descriptions, changelogs and CI failure analysis
+- **Map a codebase** and export the result as Markdown or a Mermaid diagram
+- **Choose your AI** from Ollama, Anthropic Claude, OpenAI or Google Gemini, or use the core tools with no AI at all
 
 ---
 
@@ -142,6 +49,7 @@ The output is optimised for agents: it omits implementation details and focuses 
   - [history](#zonny-deploy-history)
   - [tunnels](#zonny-deploy-tunnels)
   - [cloudflare](#zonny-deploy-cloudflare)
+- [Experimental AI Commands](#experimental-ai-commands)
 - [Git Commands](#git-commands)
   - [diff](#zonny-git-diff)
   - [log](#zonny-git-log)
@@ -648,6 +556,21 @@ zonny tree export .zonny/tree.json --format markdown
 
 ---
 
+## Experimental AI Commands
+
+These commands are in the source code but have had little real-world testing. Try them and report what you find. They need an [AI provider](#llm-providers).
+
+| Command | What it does |
+|---|---|
+| `zonny deploy refine` | Settles unclear scan results, such as two possible frameworks or ports |
+| `zonny deploy plan` | Recommends a deployment target, with reasons and alternatives |
+| `zonny deploy diagnose` | Explains why the last deployment failed, using `.zonny/last-error.log` |
+| `zonny deploy auto` | Scans, plans, generates and deploys in one step. Add `--dry-run` to preview |
+| `zonny tree enrich` | Adds a description of what each function and class is for |
+| `zonny tree query "<question>"` | Answers questions about your codebase in plain English |
+
+---
+
 ## LLM Providers
 
 All AI commands (`zonny git commit`, `zonny git pr`, `zonny git changelog`, `zonny git whybroke`) and AI deploy advisor commands use one of four providers.
@@ -726,16 +649,56 @@ zonny deploy cloudflare --port 3000
 zonny --version
 ```
 
-**If you find a bug or unexpected output**, open an issue at [github.com/Saridena/zonny/issues](https://github.com/Saridena/zonny/issues) with:
+**If you find a bug or unexpected output**, open an issue at [github.com/Krupa1316/ZonnyHelper/issues](https://github.com/Krupa1316/ZonnyHelper/issues) with:
 - The command you ran
 - The output or error
 - OS and Python version
 
 ---
 
+## What's Coming Next
+
+These features are planned and not built yet. If you want to work on one, open an issue first.
+
+### `zonny deploy nginx` (Nginx Proxy Manager integration)
+
+A companion to `zonny deploy cloudflare` for people running their own servers. If you have Nginx Proxy Manager running (common on home servers and VPS setups), Zonny should be able to create the proxy host automatically via NPM's REST API — same automation, different backend.
+
+```bash
+zonny deploy nginx --port 8000 --domain app.yourdomain.com --npm-url http://localhost:81
+```
+
+One-time setup:
+```bash
+zonny config set nginx.url http://localhost:81
+zonny config set nginx.email admin@yourdomain.com
+zonny config set nginx.password yourpassword
+```
+
+Then a single command creates the proxy host, sets up SSL via Let's Encrypt, and prints the live URL — no manual NPM UI interaction.
+
+**Contribution area:** New file `packages/zonny-core/src/zonny_core/deploy/nginx.py` + command registration in `deploy/commands.py`.
+
+---
+
+### `zonny tree context` (AI agent context document)
+
+A compressed, token-efficient representation of the codebase designed to be injected into an AI agent's context window. Instead of feeding raw source files, this outputs a structured document that covers every file's purpose, key entities, and relationships — in a fraction of the tokens.
+
+```bash
+zonny tree context --output context.md
+zonny tree context --format json --max-tokens 8000
+```
+
+The output is optimised for agents: it omits implementation details and focuses on interfaces, data flows, and architectural boundaries. Useful for giving an AI assistant a working understanding of an unfamiliar codebase instantly.
+
+**Contribution area:** New subcommand under `zonny tree`. Needs a compression strategy and a format spec that balances coverage against token budget.
+
+---
+
 ## Contributing
 
-Contributions are welcome. The project is structured as a monorepo with two packages.
+Contributions are welcome. The project is a monorepo with three packages.
 
 **Repository layout:**
 
@@ -744,14 +707,13 @@ packages/zonny-core/    — deploy pipeline, config, tree builder, git utils
 packages/zonny-ai/      — LLM providers, AI commands, AI deploy advisor
 packages/zonny/         — meta-package (depends on both)
 tests/unit/             — unit tests
-tests/integration/      — integration tests
 ```
 
 **Setup:**
 
 ```bash
-git clone https://github.com/Saridena/zonny
-cd zonny
+git clone https://github.com/Krupa1316/ZonnyHelper.git
+cd ZonnyHelper
 
 pip install -e "packages/zonny-core[dev]"
 pip install -e "packages/zonny-ai[dev]"
@@ -771,9 +733,8 @@ Areas where contributions would be most useful:
 - Implement any of the features in [What's Coming Next](#whats-coming-next) — each section links directly to the relevant files
 - New deploy targets (Railway, Fly.io edge cases, bare EC2 setup, bare VPS with systemd)
 - Nginx Proxy Manager integration (`packages/zonny-core/src/zonny_core/deploy/nginx.py`)
-- AI deploy planner (`packages/zonny-ai/src/zonny_ai/deploy/planner.py` — stub exists)
-- AI deploy diagnose command (`packages/zonny-ai/src/zonny_ai/deploy/commands.py`)
-- Tree enrich, query, and context commands (`packages/zonny-ai/src/zonny_ai/tree/`)
+- Testing the [experimental AI commands](#experimental-ai-commands) on real projects
+- The `zonny tree context` command (`packages/zonny-ai/src/zonny_ai/tree/`)
 - Language support in the tree builder (new tree-sitter parsers or regex patterns)
 - Improved AI prompts for commit, PR, and changelog generation
 - Windows-specific fixes in the deploy runner and cloudflared integration
