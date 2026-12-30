@@ -71,5 +71,5 @@ zonny deploy cloudflare --tunnel MyTunnel --port 8000
 
 ## Links
 
-- [GitHub](https://github.com/Saridena/zonny)
-- [Issues](https://github.com/Saridena/zonny/issues)
+- [GitHub](https://github.com/Krupa1316/ZonnyHelper)
+- [Issues](https://github.com/Krupa1316/ZonnyHelper/issues)

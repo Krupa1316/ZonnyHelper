@@ -1,12 +1,13 @@
-﻿"""Anthropic Claude LLM provider for zonny-helper."""
+"""Anthropic Claude LLM provider for zonny-helper."""
+
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
-from zonny_core.config.schema import AnthropicProviderConfig
-from zonny_core.exceptions import LLMError, LLMProviderNotAvailable
 from zonny_ai.llm.base import BaseLLMProvider
 from zonny_ai.llm.cache import get_cached, set_cached
+from zonny_core.config.schema import AnthropicProviderConfig
+from zonny_core.exceptions import LLMError, LLMProviderNotAvailable
 
 
 class AnthropicProvider(BaseLLMProvider):
@@ -78,7 +79,6 @@ class AnthropicProvider(BaseLLMProvider):
             if system:
                 kwargs["system"] = system
             with client.messages.stream(**kwargs) as stream_ctx:
-                for text in stream_ctx.text_stream:
-                    yield text
+                yield from stream_ctx.text_stream
         except Exception as exc:
             raise LLMError(f"Anthropic streaming call failed: {exc}") from exc

@@ -23,6 +23,7 @@ dependencies = [
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+src = ["packages/*/src"]  # treat our own packages as first-party when sorting imports
 
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "N", "UP"]

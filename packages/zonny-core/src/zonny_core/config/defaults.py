@@ -1,4 +1,5 @@
-﻿"""Default configuration values for zonny-helper."""
+"""Default configuration values for zonny-helper."""
+
 from __future__ import annotations
 
 DEFAULTS: dict = {
@@ -37,8 +38,14 @@ DEFAULTS: dict = {
     "tree": {
         "languages": ["python", "javascript", "typescript", "java", "go"],
         "ignore_patterns": [
-            "node_modules", ".venv", "__pycache__", "dist", "build",
-            ".git", "*.min.js", "*.min.css",
+            "node_modules",
+            ".venv",
+            "__pycache__",
+            "dist",
+            "build",
+            ".git",
+            "*.min.js",
+            "*.min.css",
         ],
         "max_file_size_kb": 500,
         "enrich_by_default": True,

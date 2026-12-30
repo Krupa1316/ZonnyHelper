@@ -6,12 +6,11 @@ Tests cover:
   - run_advisor() — happy path, bad JSON fallback, LLM exception fallback
   - _parse_memory_mb() helper
 """
+
 from __future__ import annotations
 
 import json
 from unittest.mock import MagicMock
-
-import pytest
 
 from zonny_ai.deploy.advisor import (
     _parse_memory_mb,
@@ -22,8 +21,8 @@ from zonny_ai.deploy.advisor import (
 from zonny_core.deploy.env_scanner import EnvProfile
 from zonny_core.deploy.profile import DeployProfile
 
-
 # ── Helpers ────────────────────────────────────────────────────────────────────
+
 
 def _make_app(**overrides) -> DeployProfile:
     defaults = dict(
@@ -48,9 +47,18 @@ def _make_app(**overrides) -> DeployProfile:
 
 def _all_false_tools() -> dict[str, bool]:
     return {
-        "docker": False, "docker-compose": False, "kubectl": False, "helm": False,
-        "flyctl": False, "railway": False, "gcloud": False, "aws": False,
-        "az": False, "terraform": False, "heroku": False, "pulumi": False,
+        "docker": False,
+        "docker-compose": False,
+        "kubectl": False,
+        "helm": False,
+        "flyctl": False,
+        "railway": False,
+        "gcloud": False,
+        "aws": False,
+        "az": False,
+        "terraform": False,
+        "heroku": False,
+        "pulumi": False,
     }
 
 
@@ -80,6 +88,7 @@ def _mock_llm(response: str) -> MagicMock:
 
 
 # ── advisor_prompt ─────────────────────────────────────────────────────────────
+
 
 class TestAdvisorPrompt:
     def test_returns_system_and_user_strings(self) -> None:
@@ -114,6 +123,7 @@ class TestAdvisorPrompt:
 
 # ── _parse_memory_mb ───────────────────────────────────────────────────────────
 
+
 class TestParseMemoryMb:
     def test_megabytes(self) -> None:
         assert _parse_memory_mb("256MB") == 256
@@ -129,6 +139,7 @@ class TestParseMemoryMb:
 
 
 # ── deterministic_target ───────────────────────────────────────────────────────
+
 
 class TestDeterministicTarget:
     def test_no_docker_no_cloud_returns_process(self) -> None:
@@ -165,6 +176,7 @@ class TestDeterministicTarget:
 
     def test_docker_running_with_databases_returns_compose(self) -> None:
         from zonny_core.deploy.profile import DBDependency  # noqa: PLC0415
+
         app = _make_app(databases=[DBDependency(type="postgresql", orm="sqlalchemy")])
         rec = deterministic_target(app, _make_env(docker_running=True))
         assert rec["target"] == "docker-compose"
@@ -187,7 +199,9 @@ class TestDeterministicTarget:
 
     def test_ci_with_gcloud_returns_cloud_run(self) -> None:
         tools = {**_all_false_tools(), "gcloud": True}
-        rec = deterministic_target(_make_app(), _make_env(ci=True, ci_provider="github-actions", tools=tools))
+        rec = deterministic_target(
+            _make_app(), _make_env(ci=True, ci_provider="github-actions", tools=tools)
+        )
         assert rec["target"] == "cloud-run"
 
     def test_ci_no_gcloud_returns_ecs_fargate(self) -> None:
@@ -209,14 +223,17 @@ class TestDeterministicTarget:
 
 # ── run_advisor ────────────────────────────────────────────────────────────────
 
+
 class TestRunAdvisor:
     def test_happy_path_parses_llm_json(self) -> None:
-        payload = json.dumps({
-            "target": "fly.io",
-            "rationale": "flyctl is installed and app is small.",
-            "monthly_cost_usd": 0.0,
-            "warnings": [],
-        })
+        payload = json.dumps(
+            {
+                "target": "fly.io",
+                "rationale": "flyctl is installed and app is small.",
+                "monthly_cost_usd": 0.0,
+                "warnings": [],
+            }
+        )
         llm = _mock_llm(payload)
         rec = run_advisor(llm, _make_app(), _make_env())
         assert rec["target"] == "fly.io"
@@ -240,8 +257,9 @@ class TestRunAdvisor:
         llm = _mock_llm("this is not JSON at all")
         rec = run_advisor(llm, _make_app(), _make_env())
         assert "target" in rec
-        assert any("unavailable" in w.lower() or "deterministic" in w.lower()
-                   for w in rec["warnings"])
+        assert any(
+            "unavailable" in w.lower() or "deterministic" in w.lower() for w in rec["warnings"]
+        )
 
     def test_falls_back_to_deterministic_on_llm_exception(self) -> None:
         llm = MagicMock()
@@ -256,23 +274,27 @@ class TestRunAdvisor:
         assert "target" in rec
 
     def test_monthly_cost_preserved_from_llm(self) -> None:
-        payload = json.dumps({
-            "target": "cloud-run",
-            "rationale": "gcloud present",
-            "monthly_cost_usd": 18.5,
-            "warnings": [],
-        })
+        payload = json.dumps(
+            {
+                "target": "cloud-run",
+                "rationale": "gcloud present",
+                "monthly_cost_usd": 18.5,
+                "warnings": [],
+            }
+        )
         llm = _mock_llm(payload)
         rec = run_advisor(llm, _make_app(), _make_env())
         assert rec["monthly_cost_usd"] == 18.5
 
     def test_warnings_list_preserved(self) -> None:
-        payload = json.dumps({
-            "target": "kubernetes",
-            "rationale": "cluster available",
-            "monthly_cost_usd": None,
-            "warnings": ["Ensure your cluster has sufficient resources"],
-        })
+        payload = json.dumps(
+            {
+                "target": "kubernetes",
+                "rationale": "cluster available",
+                "monthly_cost_usd": None,
+                "warnings": ["Ensure your cluster has sufficient resources"],
+            }
+        )
         llm = _mock_llm(payload)
         rec = run_advisor(llm, _make_app(), _make_env())
         assert len(rec["warnings"]) == 1

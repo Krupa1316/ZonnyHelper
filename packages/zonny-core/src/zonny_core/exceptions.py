@@ -1,4 +1,4 @@
-﻿"""Typed exception hierarchy for zonny-helper.
+"""Typed exception hierarchy for zonny-helper.
 
 All user-facing errors should be one of these types so that the CLI layer
 can catch them and render a consistent Rich error message.
@@ -21,7 +21,7 @@ class LLMError(ZonnyError):
     """Raised when an LLM provider call fails (network, auth, quota, etc.)."""
 
 
-class LLMProviderNotAvailable(LLMError):
+class LLMProviderNotAvailable(LLMError):  # noqa: N818 - public name, used by published zonny-ai
     """Raised when the configured provider cannot be reached."""
 
 

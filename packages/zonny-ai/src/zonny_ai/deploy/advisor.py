@@ -17,6 +17,7 @@ Output schema (dict):
     "via":                str,          # "ai" | "deterministic"
   }
 """
+
 from __future__ import annotations
 
 import json
@@ -30,7 +31,8 @@ if TYPE_CHECKING:
 
 # ── Prompt builder ─────────────────────────────────────────────────────────────
 
-def advisor_prompt(app: "DeployProfile", env: "EnvProfile") -> tuple[str, str]:
+
+def advisor_prompt(app: DeployProfile, env: EnvProfile) -> tuple[str, str]:
     """Build (system, user) prompt for the DeploymentAdvisor (Condition 2)."""
     system = """\
 You are a DevOps deployment advisor. Your job is to recommend the SINGLE best
@@ -71,24 +73,24 @@ Output ONLY valid JSON — no markdown, no prose:
 
     # Serialize the profiles compactly
     app_dict = {
-        "project":          app.project,
-        "language":         app.language,
-        "framework":        app.framework,
-        "service_type":     getattr(app, "service_type", "web"),
-        "port":             app.port,
-        "databases":        [d.type for d in app.databases],
+        "project": app.project,
+        "language": app.language,
+        "framework": app.framework,
+        "service_type": getattr(app, "service_type", "web"),
+        "port": app.port,
+        "databases": [d.type for d in app.databases],
         "estimated_memory": app.estimated_memory,
-        "deploy_targets":   app.deploy_targets[:4],   # top 4 from scanner ranking
+        "deploy_targets": app.deploy_targets[:4],  # top 4 from scanner ranking
     }
     env_dict = {
-        "os":             env.os,
-        "arch":           env.arch,
-        "cloud_context":  env.cloud_context,
+        "os": env.os,
+        "arch": env.arch,
+        "cloud_context": env.cloud_context,
         "docker_running": env.docker_running,
-        "k8s_context":    env.k8s_context,
-        "ci":             env.ci,
-        "ci_provider":    env.ci_provider,
-        "ram_gb":         env.ram_gb,
+        "k8s_context": env.k8s_context,
+        "ci": env.ci,
+        "ci_provider": env.ci_provider,
+        "ram_gb": env.ram_gb,
         "tools_available": [t for t, ok in env.tools.items() if ok],
     }
 
@@ -106,9 +108,10 @@ Based on the above, recommend the SINGLE best deployment target.
 
 # ── Deterministic fallback ─────────────────────────────────────────────────────
 
+
 def deterministic_target(
-    app: "DeployProfile",
-    env: "EnvProfile",
+    app: DeployProfile,
+    env: EnvProfile,
 ) -> dict:
     """Return a recommendation without calling the LLM.
 
@@ -125,62 +128,133 @@ def deterministic_target(
     # Rule 2 — CI environment (checked before no-cloud fallback so CI + no tools still routes correctly)
     if env.ci:
         if has("gcloud"):
-            return _rec("cloud-run", "Running in CI with gcloud installed — Cloud Run is the best PaaS target.", 20.0, [], "deterministic")
-        return _rec("ecs-fargate", "Running in CI — ECS Fargate is a reliable serverless container target.", 30.0, [], "deterministic")
+            return _rec(
+                "cloud-run",
+                "Running in CI with gcloud installed — Cloud Run is the best PaaS target.",
+                20.0,
+                [],
+                "deterministic",
+            )
+        return _rec(
+            "ecs-fargate",
+            "Running in CI — ECS Fargate is a reliable serverless container target.",
+            30.0,
+            [],
+            "deterministic",
+        )
 
     # Rule 1 — no docker, no cloud CLI, no k8s context at all
-    has_cloud = (
-        any(has(t) for t in ("gcloud", "aws", "az", "flyctl", "railway"))
-        or bool(env.k8s_context)
+    has_cloud = any(has(t) for t in ("gcloud", "aws", "az", "flyctl", "railway")) or bool(
+        env.k8s_context
     )
     if not env.docker_running and not has_cloud:
-        return _rec("process", "No Docker daemon and no cloud CLI found — plain process is the only option.", 0.0, [], "deterministic")
+        return _rec(
+            "process",
+            "No Docker daemon and no cloud CLI found — plain process is the only option.",
+            0.0,
+            [],
+            "deterministic",
+        )
 
     # Rule 3 — flyctl + small app
     if has("flyctl") and memory_mb <= 256:
-        return _rec("fly.io", "flyctl is installed and the app is small — Fly.io free tier is ideal.", 0.0, [], "deterministic")
+        return _rec(
+            "fly.io",
+            "flyctl is installed and the app is small — Fly.io free tier is ideal.",
+            0.0,
+            [],
+            "deterministic",
+        )
 
     # Rule 4 — gcloud
     if has("gcloud"):
-        return _rec("cloud-run", "gcloud is installed — Cloud Run offers serverless scaling with no infrastructure to manage.", 15.0, [], "deterministic")
+        return _rec(
+            "cloud-run",
+            "gcloud is installed — Cloud Run offers serverless scaling with no infrastructure to manage.",
+            15.0,
+            [],
+            "deterministic",
+        )
 
     # Rule 5 — kubectl active
     if env.k8s_context:
-        return _rec("kubernetes", f"Active kubectl context '{env.k8s_context}' found — deploy directly to your cluster.", None, ["Ensure your cluster has sufficient resources"], "deterministic")
+        return _rec(
+            "kubernetes",
+            f"Active kubectl context '{env.k8s_context}' found — deploy directly to your cluster.",
+            None,
+            ["Ensure your cluster has sufficient resources"],
+            "deterministic",
+        )
 
     # Rule 6 — railway CLI
     if has("railway"):
-        return _rec("railway", "railway CLI is installed — Railway offers zero-config deployments.", 5.0, [], "deterministic")
+        return _rec(
+            "railway",
+            "railway CLI is installed — Railway offers zero-config deployments.",
+            5.0,
+            [],
+            "deterministic",
+        )
 
     service_type = getattr(app, "service_type", "web")
 
     # Rule 7 — docker + worker
     if env.docker_running and service_type == "worker":
-        return _rec("docker-compose", "Worker service with Docker running — docker-compose manages worker + dependencies cleanly.", 0.0, [], "deterministic")
+        return _rec(
+            "docker-compose",
+            "Worker service with Docker running — docker-compose manages worker + dependencies cleanly.",
+            0.0,
+            [],
+            "deterministic",
+        )
 
     # Rule 8 — docker + databases
     if env.docker_running and app.databases:
-        return _rec("docker-compose", f"App has {len(app.databases)} database dependency(-ies) — docker-compose handles the full stack.", 0.0, [], "deterministic")
+        return _rec(
+            "docker-compose",
+            f"App has {len(app.databases)} database dependency(-ies) — docker-compose handles the full stack.",
+            0.0,
+            [],
+            "deterministic",
+        )
 
     # Rule 9 — docker running
     if env.docker_running:
-        return _rec("docker", "Docker is running — container deployment is the simplest reliable option.", 0.0, [], "deterministic")
+        return _rec(
+            "docker",
+            "Docker is running — container deployment is the simplest reliable option.",
+            0.0,
+            [],
+            "deterministic",
+        )
 
     # Rule 10 — Linux + systemd
     if env.os == "linux" and not env.docker_running and not has("gcloud") and not has("flyctl"):
-        return _rec("systemd", "Linux host without Docker or cloud CLIs — systemd service is the lightest deployment.", 0.0, [], "deterministic")
+        return _rec(
+            "systemd",
+            "Linux host without Docker or cloud CLIs — systemd service is the lightest deployment.",
+            0.0,
+            [],
+            "deterministic",
+        )
 
     # Fallback
-    return _rec("process", "No matching environment signals — plain process deployment is the safest fallback.", 0.0, ["Install Docker or a cloud CLI for better deployment options"], "deterministic")
+    return _rec(
+        "process",
+        "No matching environment signals — plain process deployment is the safest fallback.",
+        0.0,
+        ["Install Docker or a cloud CLI for better deployment options"],
+        "deterministic",
+    )
 
 
 def _rec(target: str, rationale: str, cost: float | None, warnings: list[str], via: str) -> dict:
     return {
-        "target":           target,
-        "rationale":        rationale,
+        "target": target,
+        "rationale": rationale,
         "monthly_cost_usd": cost,
-        "warnings":         warnings,
-        "via":              via,
+        "warnings": warnings,
+        "via": via,
     }
 
 
@@ -196,10 +270,11 @@ def _parse_memory_mb(mem_str: str) -> int:
 
 # ── Public API ─────────────────────────────────────────────────────────────────
 
+
 def run_advisor(
-    llm: "BaseLLMProvider",
-    app: "DeployProfile",
-    env: "EnvProfile",
+    llm: BaseLLMProvider,
+    app: DeployProfile,
+    env: EnvProfile,
 ) -> dict:
     """Call the LLM advisor and parse the result.
 

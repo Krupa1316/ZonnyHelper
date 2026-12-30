@@ -16,6 +16,7 @@ Together with :class:`~zonny_core.deploy.profile.DeployProfile` from
 ``scanner.py``, an `EnvProfile`` feeds the AI DeploymentAdvisor which powers
 ``zonny deploy auto``.
 """
+
 from __future__ import annotations
 
 import json
@@ -27,12 +28,15 @@ from dataclasses import asdict, dataclass, field
 
 try:
     import psutil
+
     _PSUTIL = True
 except ImportError:
+    psutil = None  # keep the name defined so it can be checked and patched
     _PSUTIL = False
 
 try:
     import httpx
+
     _HTTPX = True
 except ImportError:
     _HTTPX = False
@@ -41,19 +45,29 @@ except ImportError:
 # ── Constants ─────────────────────────────────────────────────────────────────
 
 TOOLS = [
-    "docker", "docker-compose", "kubectl", "helm",
-    "flyctl", "railway", "gcloud", "aws", "az",
-    "terraform", "heroku", "pulumi",
+    "docker",
+    "docker-compose",
+    "kubectl",
+    "helm",
+    "flyctl",
+    "railway",
+    "gcloud",
+    "aws",
+    "az",
+    "terraform",
+    "heroku",
+    "pulumi",
 ]
 
 _IMDS_TIMEOUT = 1.0  # seconds — must not block on non-cloud machines
 
-_EC2_URL   = "http://169.254.169.254/latest/meta-data/instance-id"
-_GCP_URL   = "http://metadata.google.internal/computeMetadata/v1/project/project-id"
+_EC2_URL = "http://169.254.169.254/latest/meta-data/instance-id"
+_GCP_URL = "http://metadata.google.internal/computeMetadata/v1/project/project-id"
 _AZURE_URL = "http://169.254.169.254/metadata/instance?api-version=2021-02-01"
 
 
 # ── Data model ────────────────────────────────────────────────────────────────
+
 
 @dataclass
 class EnvProfile:
@@ -64,21 +78,21 @@ class EnvProfile:
     safe defaults rather than raising.
     """
 
-    os: str                            # "linux" | "macos" | "windows"
-    arch: str                          # "x86_64" | "arm64"
-    cloud_context: str                 # "aws-ec2" | "gcp-gce" | "azure-vm"
-                                       # | "github-actions" | "docker-container" | "local"
+    os: str  # "linux" | "macos" | "windows"
+    arch: str  # "x86_64" | "arm64"
+    cloud_context: str  # "aws-ec2" | "gcp-gce" | "azure-vm"
+    # | "github-actions" | "docker-container" | "local"
     tools: dict[str, bool] = field(default_factory=dict)
-    docker_running: bool = False       # docker daemon is alive
-    k8s_context: str | None = None     # current kubectl context name
-    aws_region: str | None = None      # from IMDS or AWS_DEFAULT_REGION env var
-    gcp_project: str | None = None     # from IMDS or GCLOUD_PROJECT env var
+    docker_running: bool = False  # docker daemon is alive
+    k8s_context: str | None = None  # current kubectl context name
+    aws_region: str | None = None  # from IMDS or AWS_DEFAULT_REGION env var
+    gcp_project: str | None = None  # from IMDS or GCLOUD_PROJECT env var
     azure_subscription: str | None = None
-    ram_gb: float = 0.0                # total system RAM in GB
+    ram_gb: float = 0.0  # total system RAM in GB
     cpu_cores: int = 0
-    disk_free_gb: float = 0.0          # free disk on cwd filesystem
-    ci: bool = False                   # running inside a CI system?
-    ci_provider: str | None = None     # "github-actions" | "gitlab-ci" | "circleci" | None
+    disk_free_gb: float = 0.0  # free disk on cwd filesystem
+    ci: bool = False  # running inside a CI system?
+    ci_provider: str | None = None  # "github-actions" | "gitlab-ci" | "circleci" | None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -88,6 +102,7 @@ class EnvProfile:
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
+
 
 def scan_env() -> EnvProfile:
     """Detect the current deployment environment and return an :class:`EnvProfile`.
@@ -134,6 +149,7 @@ def scan_env() -> EnvProfile:
 
 
 # ── Detection helpers ─────────────────────────────────────────────────────────
+
 
 def _detect_os() -> str:
     """Return normalised OS name: 'linux' | 'macos' | 'windows'."""
@@ -228,10 +244,7 @@ def _detect_cloud() -> tuple[str, str | None, str | None, str | None]:
         return "aws-ec2", aws_region, None, None
 
     # --- GCP ---
-    gcp_project = (
-        os.environ.get("GCLOUD_PROJECT")
-        or os.environ.get("CLOUDSDK_CORE_PROJECT")
-    )
+    gcp_project = os.environ.get("GCLOUD_PROJECT") or os.environ.get("CLOUDSDK_CORE_PROJECT")
     if _probe_url(_GCP_URL, headers={"Metadata-Flavor": "Google"}):
         project = _fetch_text(
             _GCP_URL,
@@ -252,9 +265,7 @@ def _detect_cloud() -> tuple[str, str | None, str | None, str | None]:
             )
             if text:
                 data = json.loads(text)
-                azure_sub = (
-                    data.get("compute", {}).get("subscriptionId")
-                )
+                azure_sub = data.get("compute", {}).get("subscriptionId")
         except Exception:  # noqa: BLE001
             pass
         return "azure-vm", None, None, azure_sub
@@ -262,7 +273,9 @@ def _detect_cloud() -> tuple[str, str | None, str | None, str | None]:
     return "local", aws_region, gcp_project, None
 
 
-def _probe_url(url: str, headers: dict[str, str] | None = None, timeout: float = _IMDS_TIMEOUT) -> bool:
+def _probe_url(
+    url: str, headers: dict[str, str] | None = None, timeout: float = _IMDS_TIMEOUT
+) -> bool:
     """Return True if *url* responds within *timeout* seconds."""
     try:
         if _HTTPX:
@@ -271,6 +284,7 @@ def _probe_url(url: str, headers: dict[str, str] | None = None, timeout: float =
                 return r.status_code < 500
         else:
             import urllib.request  # noqa: PLC0415
+
             req = urllib.request.Request(url, headers=headers or {})
             with urllib.request.urlopen(req, timeout=timeout):  # noqa: S310
                 return True
@@ -278,7 +292,9 @@ def _probe_url(url: str, headers: dict[str, str] | None = None, timeout: float =
         return False
 
 
-def _fetch_text(url: str, headers: dict[str, str] | None = None, timeout: float = _IMDS_TIMEOUT) -> str | None:
+def _fetch_text(
+    url: str, headers: dict[str, str] | None = None, timeout: float = _IMDS_TIMEOUT
+) -> str | None:
     """Fetch plain text from *url*; return None on any error."""
     try:
         if _HTTPX:
@@ -287,6 +303,7 @@ def _fetch_text(url: str, headers: dict[str, str] | None = None, timeout: float 
                 return r.text.strip() if r.status_code == 200 else None
         else:
             import urllib.request  # noqa: PLC0415
+
             req = urllib.request.Request(url, headers=headers or {})
             with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
                 return resp.read().decode().strip()

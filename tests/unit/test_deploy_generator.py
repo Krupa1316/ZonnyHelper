@@ -2,6 +2,7 @@
 
 Tests verify that generated files contain the expected content for each target.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -65,10 +66,14 @@ class TestDockerGenerator:
         assert "appuser" in content
 
     def test_node_dockerfile_uses_node_image(self, tmp_path: Path) -> None:
-        profile = _make_profile(language="node", runtime="20", framework="express",
-                                entry_point="index.js",
-                                build_cmd="npm install",
-                                start_cmd="node index.js")
+        profile = _make_profile(
+            language="node",
+            runtime="20",
+            framework="express",
+            entry_point="index.js",
+            build_cmd="npm install",
+            start_cmd="node index.js",
+        )
         generate(profile, "docker", tmp_path)
         content = (tmp_path / "Dockerfile").read_text()
         assert "node:20-alpine" in content
@@ -134,6 +139,7 @@ class TestECSGenerator:
 
     def test_task_def_has_fargate(self, tmp_path: Path) -> None:
         import json
+
         profile = _make_profile()
         generate(profile, "ecs-fargate", tmp_path)
         td = json.loads((tmp_path / "task-definition.json").read_text())
@@ -141,6 +147,7 @@ class TestECSGenerator:
 
     def test_task_def_has_cloudwatch_logging(self, tmp_path: Path) -> None:
         import json
+
         profile = _make_profile()
         generate(profile, "ecs-fargate", tmp_path)
         td = json.loads((tmp_path / "task-definition.json").read_text())
@@ -212,6 +219,7 @@ class TestRailwayGenerator:
 
     def test_railway_json_schema(self, tmp_path: Path) -> None:
         import json as _json
+
         profile = _make_profile()
         generate(profile, "railway", tmp_path)
         data = _json.loads((tmp_path / "railway.json").read_text())
@@ -219,6 +227,7 @@ class TestRailwayGenerator:
 
     def test_railway_json_has_start_command(self, tmp_path: Path) -> None:
         import json as _json
+
         profile = _make_profile(start_cmd="uvicorn main:app --host 0.0.0.0 --port 8000")
         generate(profile, "railway", tmp_path)
         data = _json.loads((tmp_path / "railway.json").read_text())
@@ -403,15 +412,16 @@ class TestHelmGenerator:
     def test_new_language_docker_images(self, tmp_path: Path) -> None:
         """Verify _generate_docker picks correct base images for Phase 3 languages."""
         for lang, runtime, expected in [
-            ("rust",       "1.78",    "rust:1.78-slim"),
-            ("php",        "8.2",     "php:8.2-fpm-alpine"),
-            ("dotnet",     "8.0",     "mcr.microsoft.com/dotnet/aspnet:8.0"),
-            ("dart",       "3.3",     "dart:3.3"),
-            ("typescript", "20",      "node:20-alpine"),
-            ("static",     "nginx",   "nginx:alpine"),
+            ("rust", "1.78", "rust:1.78-slim"),
+            ("php", "8.2", "php:8.2-fpm-alpine"),
+            ("dotnet", "8.0", "mcr.microsoft.com/dotnet/aspnet:8.0"),
+            ("dart", "3.3", "dart:3.3"),
+            ("typescript", "20", "node:20-alpine"),
+            ("static", "nginx", "nginx:alpine"),
         ]:
-            p = _make_profile(language=lang, runtime=runtime,
-                              build_cmd="echo build", start_cmd="echo start")
+            p = _make_profile(
+                language=lang, runtime=runtime, build_cmd="echo build", start_cmd="echo start"
+            )
             generate(p, "docker", tmp_path)
             content = (tmp_path / "Dockerfile").read_text()
             assert expected in content, f"{lang}: expected '{expected}' in Dockerfile"

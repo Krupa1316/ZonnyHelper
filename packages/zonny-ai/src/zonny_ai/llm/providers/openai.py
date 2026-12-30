@@ -1,16 +1,17 @@
-﻿"""OpenAI GPT LLM provider for zonny-helper.
+"""OpenAI GPT LLM provider for zonny-helper.
 
 Supports any OpenAI-compatible endpoint via the `base_url` config option,
 including Azure OpenAI, Together AI, and Groq.
 """
+
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
-from zonny_core.config.schema import OpenAIProviderConfig
-from zonny_core.exceptions import LLMError, LLMProviderNotAvailable
 from zonny_ai.llm.base import BaseLLMProvider
 from zonny_ai.llm.cache import get_cached, set_cached
+from zonny_core.config.schema import OpenAIProviderConfig
+from zonny_core.exceptions import LLMError, LLMProviderNotAvailable
 
 
 class OpenAIProvider(BaseLLMProvider):
@@ -26,8 +27,7 @@ class OpenAIProvider(BaseLLMProvider):
                 import openai  # noqa: PLC0415
             except ImportError as exc:
                 raise LLMError(
-                    "The 'openai' package is not installed. "
-                    "Run: pip install 'zonny-helper[openai]'"
+                    "The 'openai' package is not installed. Run: pip install 'zonny-helper[openai]'"
                 ) from exc
             kwargs: dict = {"api_key": self._config.api_key or None}
             if self._config.base_url:

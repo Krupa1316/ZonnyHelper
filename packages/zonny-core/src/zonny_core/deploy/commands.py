@@ -1,4 +1,4 @@
-﻿"""zonny deploy — 6-command deployment pipeline (core/deterministic layer).
+"""zonny deploy — 6-command deployment pipeline (core/deterministic layer).
 
 Pipeline:
   scan      → detect stack, write .zonny/deploy-profile.json
@@ -9,6 +9,7 @@ Pipeline:
   rollback  → revert to last known-good deployment snapshot
   cloudflare→ publish the running app via a Cloudflare Tunnel
 """
+
 from __future__ import annotations
 
 import json
@@ -16,17 +17,16 @@ import os
 import subprocess
 import time
 from pathlib import Path
-from typing import Optional
 
 import typer
 from rich.console import Console
-from rich.progress import Progress, SpinnerColumn, TextColumn
 from rich.table import Table
 
 from zonny_core.deploy.env_scanner import scan_env
 from zonny_core.deploy.generator import generate
 from zonny_core.deploy.profile import DeployProfile
-from zonny_core.deploy.runner import DeployError, run as _run_deploy
+from zonny_core.deploy.runner import DeployError
+from zonny_core.deploy.runner import run as _run_deploy
 from zonny_core.deploy.scanner import scan
 from zonny_core.utils.output import error, success, warn
 
@@ -40,25 +40,38 @@ app = typer.Typer(
 console = Console()
 
 # Shared-state paths
-_ZONNY_DIR      = Path(".zonny")
-_PROFILE_PATH   = _ZONNY_DIR / "deploy-profile.json"
-_PLAN_PATH      = _ZONNY_DIR / "deploy-plan.json"
-_SNAPSHOT_PATH  = _ZONNY_DIR / "deploy-snapshot.json"
-_DEPLOY_DIR     = _ZONNY_DIR / "generated"
+_ZONNY_DIR = Path(".zonny")
+_PROFILE_PATH = _ZONNY_DIR / "deploy-profile.json"
+_PLAN_PATH = _ZONNY_DIR / "deploy-plan.json"
+_SNAPSHOT_PATH = _ZONNY_DIR / "deploy-snapshot.json"
+_DEPLOY_DIR = _ZONNY_DIR / "generated"
 
 _VALID_TARGETS = [
-    "docker", "docker-compose", "kubernetes", "ecs-fargate", "ec2", "lambda",
-    "fly.io", "railway", "cloud-run", "systemd", "process", "helm",
+    "docker",
+    "docker-compose",
+    "kubernetes",
+    "ecs-fargate",
+    "ec2",
+    "lambda",
+    "fly.io",
+    "railway",
+    "cloud-run",
+    "systemd",
+    "process",
+    "helm",
 ]
 
 
 # ── Commands ──────────────────────────────────────────────────────────────────
 
+
 @app.command(name="scan")
 def scan_cmd(
     path: str = typer.Argument(".", help="Path to the project directory to scan."),
-    output: Optional[str] = typer.Option(  # noqa: UP007
-        None, "--output", "-o",
+    output: str | None = typer.Option(  # noqa: UP007
+        None,
+        "--output",
+        "-o",
         help="Write profile JSON to this path (default: .zonny/deploy-profile.json).",
     ),
     show: bool = typer.Option(False, "--show", "-s", help="Print the detected profile."),
@@ -104,20 +117,28 @@ def scan_cmd(
         table.add_row(k, v)
 
     console.print(table)
-    
+
     # ── CONDITION 1: Ambiguity warnings ───────────────────────────────────────
     if profile.ambiguity.needs_ai:
         console.print()
         warn("Ambiguity detected — deterministic rules found multiple valid answers:")
         if profile.ambiguity.multiple_frameworks:
-            console.print(f"  • Multiple frameworks: [yellow]{', '.join(profile.ambiguity.multiple_frameworks)}[/yellow]")
+            console.print(
+                f"  • Multiple frameworks: [yellow]{', '.join(profile.ambiguity.multiple_frameworks)}[/yellow]"
+            )
         if profile.ambiguity.multiple_entry_points:
-            console.print(f"  • Multiple entry points: [yellow]{', '.join(profile.ambiguity.multiple_entry_points)}[/yellow]")
+            console.print(
+                f"  • Multiple entry points: [yellow]{', '.join(profile.ambiguity.multiple_entry_points)}[/yellow]"
+            )
         if profile.ambiguity.conflicting_ports:
-            console.print(f"  • Conflicting ports: [yellow]{', '.join(map(str, profile.ambiguity.conflicting_ports))}[/yellow]")
+            console.print(
+                f"  • Conflicting ports: [yellow]{', '.join(map(str, profile.ambiguity.conflicting_ports))}[/yellow]"
+            )
         console.print()
-        console.print("[dim]Tip: Run [bold]zonny deploy refine[/bold] (requires zonny-ai) to use AI disambiguation[/dim]")
-    
+        console.print(
+            "[dim]Tip: Run [bold]zonny deploy refine[/bold] (requires zonny-ai) to use AI disambiguation[/dim]"
+        )
+
     console.print(f"\n[dim]Profile written to {out_path}[/dim]")
     console.print(
         "\n[dim]Next: [bold]zonny deploy plan[/bold] (requires zonny-ai) "
@@ -130,16 +151,20 @@ def scan_cmd(
 
 @app.command(name="generate")
 def generate_cmd(
-    target: Optional[str] = typer.Option(  # noqa: UP007
-        None, "--target", "-t",
+    target: str | None = typer.Option(  # noqa: UP007
+        None,
+        "--target",
+        "-t",
         help=f"Deploy target: {', '.join(_VALID_TARGETS)}. Uses plan recommendation if omitted.",
     ),
     profile_path: str = typer.Option(
-        str(_PROFILE_PATH), "--profile",
+        str(_PROFILE_PATH),
+        "--profile",
         help="Path to deploy profile JSON.",
     ),
     out: str = typer.Option(
-        str(_DEPLOY_DIR), "--out",
+        str(_DEPLOY_DIR),
+        "--out",
         help="Output directory for generated config files.",
     ),
 ) -> None:
@@ -151,9 +176,7 @@ def generate_cmd(
     """
     pp = Path(profile_path)
     if not pp.exists():
-        error(
-            f"Profile not found at {pp}. Run [bold]zonny deploy scan[/bold] first."
-        )
+        error(f"Profile not found at {pp}. Run [bold]zonny deploy scan[/bold] first.")
         raise typer.Exit(1)
 
     profile = DeployProfile.load(pp)
@@ -170,16 +193,16 @@ def generate_cmd(
         chosen_target = profile.deploy_targets[0] if profile.deploy_targets else "docker"
 
     if chosen_target not in _VALID_TARGETS:
-        error(
-            f"Unknown target '{chosen_target}'. Valid targets: {', '.join(_VALID_TARGETS)}"
-        )
+        error(f"Unknown target '{chosen_target}'. Valid targets: {', '.join(_VALID_TARGETS)}")
         raise typer.Exit(1)
 
     out_path = Path(out)
     with console.status(f"[bold green]Generating {chosen_target} config…[/bold green]"):
         generated = generate(profile, chosen_target, out_path)
 
-    console.print(f"\n[bold green]✓[/bold green] Generated {len(generated)} file(s) for [bold]{chosen_target}[/bold]:")
+    console.print(
+        f"\n[bold green]✓[/bold green] Generated {len(generated)} file(s) for [bold]{chosen_target}[/bold]:"
+    )
     for f in generated:
         console.print(f"  [dim]{f}[/dim]")
     console.print(f"\n[dim]Next: [bold]zonny deploy run --target {chosen_target}[/bold][/dim]")
@@ -187,8 +210,10 @@ def generate_cmd(
 
 @app.command(name="run")
 def run_cmd(
-    target: Optional[str] = typer.Option(  # noqa: UP007
-        None, "--target", "-t",
+    target: str | None = typer.Option(  # noqa: UP007
+        None,
+        "--target",
+        "-t",
         help="Deploy target. Inferred from profile if omitted.",
     ),
     profile_path: str = typer.Option(str(_PROFILE_PATH), "--profile"),
@@ -210,7 +235,9 @@ def run_cmd(
     chosen_target = target or (profile.deploy_targets[0] if profile.deploy_targets else "docker")
 
     if dry_run:
-        console.print(f"[bold yellow]Dry run[/bold yellow] — would deploy [bold]{profile.project}[/bold] to [bold]{chosen_target}[/bold]")
+        console.print(
+            f"[bold yellow]Dry run[/bold yellow] — would deploy [bold]{profile.project}[/bold] to [bold]{chosen_target}[/bold]"
+        )
         return
 
     step_count = 0
@@ -239,7 +266,7 @@ def run_cmd(
 
 @app.command()
 def status(
-    target: Optional[str] = typer.Option(None, "--target", "-t"),  # noqa: UP007
+    target: str | None = typer.Option(None, "--target", "-t"),  # noqa: UP007
     profile_path: str = typer.Option(str(_PROFILE_PATH), "--profile"),
 ) -> None:
     """Show the health and status of the running deployment."""
@@ -256,9 +283,17 @@ def status(
     if chosen_target in ("docker", "docker-compose"):
         try:
             result = subprocess.run(
-                ["docker", "ps", "--filter", f"name={profile.project}", "--format",
-                 "table {{.Names}}\t{{.Status}}\t{{.Ports}}"],
-                capture_output=True, text=True, timeout=10,
+                [
+                    "docker",
+                    "ps",
+                    "--filter",
+                    f"name={profile.project}",
+                    "--format",
+                    "table {{.Names}}\t{{.Status}}\t{{.Ports}}",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
             if result.stdout.strip():
                 console.print(result.stdout)
@@ -271,7 +306,9 @@ def status(
         try:
             result = subprocess.run(
                 ["kubectl", "get", "pods", "-l", f"app={profile.project}"],
-                capture_output=True, text=True, timeout=15,
+                capture_output=True,
+                text=True,
+                timeout=15,
             )
             console.print(result.stdout or "No pods found.")
         except FileNotFoundError:
@@ -284,7 +321,7 @@ def status(
 @app.command()
 def rollback(
     profile_path: str = typer.Option(str(_PROFILE_PATH), "--profile"),
-    target: Optional[str] = typer.Option(None, "--target", "-t"),  # noqa: UP007
+    target: str | None = typer.Option(None, "--target", "-t"),  # noqa: UP007
 ) -> None:
     """Revert to the last known-good deployment snapshot."""
     pp = Path(profile_path)
@@ -300,11 +337,13 @@ def rollback(
         try:
             subprocess.run(
                 ["docker", "compose", "down"],
-                capture_output=False, timeout=30,
+                capture_output=False,
+                timeout=30,
             )
             subprocess.run(
-                ["docker", "compose", "up", "-d", "--scale", f"app=2"],
-                capture_output=False, timeout=60,
+                ["docker", "compose", "up", "-d", "--scale", "app=2"],
+                capture_output=False,
+                timeout=60,
             )
             success("Rollback complete.")
         except Exception as exc:  # noqa: BLE001
@@ -314,7 +353,8 @@ def rollback(
         try:
             subprocess.run(
                 ["kubectl", "rollout", "undo", f"deployment/{profile.project}"],
-                capture_output=False, timeout=30,
+                capture_output=False,
+                timeout=30,
             )
             success("Kubernetes rollout undone successfully.")
         except Exception as exc:  # noqa: BLE001
@@ -343,22 +383,22 @@ def env_cmd() -> None:
 
     # Format tools as a compact string
     available = [t for t, ok in profile.tools.items() if ok]
-    missing   = [t for t, ok in profile.tools.items() if not ok]
+    missing = [t for t, ok in profile.tools.items() if not ok]
 
     rows: list[tuple[str, str]] = [
-        ("OS",             f"{profile.os} ({profile.arch})"),
-        ("Cloud Context",  profile.cloud_context),
-        ("CI",             f"{profile.ci_provider or 'no'}" if profile.ci else "no"),
-        ("Docker Daemon",  "running" if profile.docker_running else "not running"),
-        ("K8s Context",    profile.k8s_context or "none"),
-        ("AWS Region",     profile.aws_region or "—"),
-        ("GCP Project",    profile.gcp_project or "—"),
-        ("Azure Sub",      profile.azure_subscription or "—"),
-        ("RAM",            f"{profile.ram_gb} GB" if profile.ram_gb else "unknown"),
-        ("CPU Cores",      str(profile.cpu_cores) if profile.cpu_cores else "unknown"),
-        ("Disk Free",      f"{profile.disk_free_gb} GB" if profile.disk_free_gb else "unknown"),
-        ("Tools Found",    ", ".join(available) or "none"),
-        ("Tools Missing",  ", ".join(missing) or "none"),
+        ("OS", f"{profile.os} ({profile.arch})"),
+        ("Cloud Context", profile.cloud_context),
+        ("CI", f"{profile.ci_provider or 'no'}" if profile.ci else "no"),
+        ("Docker Daemon", "running" if profile.docker_running else "not running"),
+        ("K8s Context", profile.k8s_context or "none"),
+        ("AWS Region", profile.aws_region or "—"),
+        ("GCP Project", profile.gcp_project or "—"),
+        ("Azure Sub", profile.azure_subscription or "—"),
+        ("RAM", f"{profile.ram_gb} GB" if profile.ram_gb else "unknown"),
+        ("CPU Cores", str(profile.cpu_cores) if profile.cpu_cores else "unknown"),
+        ("Disk Free", f"{profile.disk_free_gb} GB" if profile.disk_free_gb else "unknown"),
+        ("Tools Found", ", ".join(available) or "none"),
+        ("Tools Missing", ", ".join(missing) or "none"),
     ]
     for k, v in rows:
         table.add_row(k, v)
@@ -366,7 +406,9 @@ def env_cmd() -> None:
     console.print(table)
 
     if not profile.docker_running and "docker" in missing:
-        console.print("\n[dim]Tip: Install Docker to unlock docker / docker-compose / kubernetes targets.[/dim]")
+        console.print(
+            "\n[dim]Tip: Install Docker to unlock docker / docker-compose / kubernetes targets.[/dim]"
+        )
     if not profile.tools.get("flyctl"):
         console.print("[dim]Tip: Install flyctl to unlock fly.io deployments.[/dim]")
 
@@ -399,19 +441,19 @@ def history_cmd(
         return
 
     table = Table(title="Deployment History", show_header=True, header_style="bold cyan")
-    table.add_column("#",         width=3,  style="dim")
-    table.add_column("ID",        width=9,  style="dim")
+    table.add_column("#", width=3, style="dim")
+    table.add_column("ID", width=9, style="dim")
     table.add_column("Timestamp", width=22)
-    table.add_column("Project",   width=16)
-    table.add_column("Target",    width=14)
-    table.add_column("Status",    width=10)
-    table.add_column("Att.",      width=5,  justify="right")
-    table.add_column("Duration",  width=10, justify="right")
-    table.add_column("Via",       width=12)
+    table.add_column("Project", width=16)
+    table.add_column("Target", width=14)
+    table.add_column("Status", width=10)
+    table.add_column("Att.", width=5, justify="right")
+    table.add_column("Duration", width=10, justify="right")
+    table.add_column("Via", width=12)
 
     _status_styles = {
-        "success":   "[bold green]success[/bold green]",
-        "failed":    "[bold red]failed[/bold red]",
+        "success": "[bold green]success[/bold green]",
+        "failed": "[bold red]failed[/bold red]",
         "dev-error": "[bold yellow]dev-error[/bold yellow]",
     }
 
@@ -453,6 +495,7 @@ def history_cmd(
 
 # -- Cloudflare Tunnel --------------------------------------------------------
 
+
 @app.command(name="tunnels")
 def tunnels_cmd() -> None:
     """List Cloudflare Tunnels detected on this machine."""
@@ -462,7 +505,9 @@ def tunnels_cmd() -> None:
 
     if not result.cloudflared_present:
         error("cloudflared not found.")
-        console.print("[dim]Install: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/[/dim]")
+        console.print(
+            "[dim]Install: https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/install-and-setup/[/dim]"
+        )
         raise typer.Exit(1)
 
     if not result.tunnels:
@@ -471,11 +516,11 @@ def tunnels_cmd() -> None:
         raise typer.Exit(0)
 
     table = Table(title="Cloudflare Tunnels", show_header=True, header_style="bold cyan")
-    table.add_column("Name",   style="bold")
-    table.add_column("ID",     style="dim", width=38)
+    table.add_column("Name", style="bold")
+    table.add_column("ID", style="dim", width=38)
     table.add_column("Active", justify="center")
-    table.add_column("Creds",  justify="center")
-    table.add_column("Token",  justify="center")
+    table.add_column("Creds", justify="center")
+    table.add_column("Token", justify="center")
 
     for t in result.tunnels:
         table.add_row(
@@ -494,15 +539,21 @@ def tunnels_cmd() -> None:
 @app.command(name="cloudflare")
 def cloudflare_cmd(
     port: int = typer.Option(
-        0, "--port", "-p",
+        0,
+        "--port",
+        "-p",
         help="Local port to expose. Defaults to port from deploy profile.",
     ),
-    tunnel: Optional[str] = typer.Option(  # noqa: UP007
-        None, "--tunnel", "-t",
+    tunnel: str | None = typer.Option(  # noqa: UP007
+        None,
+        "--tunnel",
+        "-t",
         help="Tunnel name (e.g. Pixelstream). Auto-selects best available if omitted.",
     ),
-    hostname: Optional[str] = typer.Option(  # noqa: UP007
-        None, "--hostname", "-H",
+    hostname: str | None = typer.Option(  # noqa: UP007
+        None,
+        "--hostname",
+        "-H",
         help="Full public hostname (e.g. lmh.zonny.me). Auto-derived from tunnel routes if omitted.",
     ),
     profile_path: str = typer.Option(str(_PROFILE_PATH), "--profile"),
@@ -546,6 +597,7 @@ def cloudflare_cmd(
         if _cfg_file.exists():
             try:
                 import sys as _sys
+
                 if _sys.version_info >= (3, 11):
                     import tomllib as _tl
                 else:
@@ -560,9 +612,7 @@ def cloudflare_cmd(
                 pass
 
     if not api_token:
-        console.print(
-            "\n[bold yellow]Cloudflare API token not configured.[/bold yellow]\n"
-        )
+        console.print("\n[bold yellow]Cloudflare API token not configured.[/bold yellow]\n")
         console.print(
             "Get a token at [link=https://dash.cloudflare.com/profile/api-tokens]"
             "dash.cloudflare.com/profile/api-tokens[/link]\n"
@@ -585,10 +635,7 @@ def cloudflare_cmd(
     # -- Run automation -------------------------------------------------------
     console.print(f"\n[bold]Publishing localhost:{resolved_port} via Cloudflare Tunnel[/bold]\n")
 
-    status_icons = {"running": "[cyan]...[/cyan]", "ok": "[green]ok[/green]", "error": "[red]FAIL[/red]"}
-
     def _step(n: int, desc: str, status: str) -> None:
-        icon = status_icons.get(status, "")
         if status == "running":
             console.print(f"  [dim][{n}/6][/dim] {desc}")
         elif status == "ok":
@@ -618,9 +665,3 @@ def cloudflare_cmd(
             time.sleep(1)
     except KeyboardInterrupt:
         console.print("\n[dim]Tunnel stopped.[/dim]")
-
-
-
-
-
-

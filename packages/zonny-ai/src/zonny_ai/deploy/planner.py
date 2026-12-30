@@ -5,6 +5,7 @@ of deployment strategy recommendations with plain-English rationale.
 
 Output is written to .zonny/deploy-plan.json and read by `zonny deploy generate`.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,7 +14,7 @@ from pathlib import Path
 from zonny_core.deploy.profile import DeployProfile
 
 _PROFILE_PATH = Path(".zonny/deploy-profile.json")
-_PLAN_PATH    = Path(".zonny/deploy-plan.json")
+_PLAN_PATH = Path(".zonny/deploy-plan.json")
 
 
 def plan_prompt(profile: DeployProfile) -> tuple[str, str]:
@@ -54,8 +55,7 @@ def run_planner(llm) -> None:  # type: ignore[type-arg]
     """
     if not _PROFILE_PATH.exists():
         raise FileNotFoundError(
-            f"Deploy profile not found at {_PROFILE_PATH}.\n"
-            "Run `zonny deploy scan` first."
+            f"Deploy profile not found at {_PROFILE_PATH}.\nRun `zonny deploy scan` first."
         )
 
     profile = DeployProfile.load(_PROFILE_PATH)

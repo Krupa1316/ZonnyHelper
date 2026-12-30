@@ -1,4 +1,5 @@
 """Unit tests for the LLM response cache."""
+
 from __future__ import annotations
 
 import json
@@ -63,6 +64,7 @@ class TestGetCached:
         isolated_cache.mkdir(parents=True, exist_ok=True)
         # Write a malformed JSON file with the right key name
         from zonny_ai.llm.cache import _cache_key  # noqa: PLC0415
+
         key = _cache_key("p", "m", "q", "")
         (isolated_cache / f"{key}.json").write_text("not json", encoding="utf-8")
         assert get_cached("p", "m", "q", "") is None

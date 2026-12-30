@@ -3,9 +3,8 @@
 These commands perform raw git operations that produce deterministic output.
 LLM-powered commands (commit, pr, whybroke) are provided by zonny-ai.
 """
-from __future__ import annotations
 
-import sys
+from __future__ import annotations
 
 import typer
 from rich.console import Console
@@ -30,8 +29,12 @@ console = Console()
 
 @app.command()
 def diff(
-    cached: bool = typer.Option(True, "--cached/--working", help="Show staged (--cached) or working diff."),
-    base: str = typer.Option("", "--base", "-b", help="Compare against this branch instead of staged diff."),
+    cached: bool = typer.Option(
+        True, "--cached/--working", help="Show staged (--cached) or working diff."
+    ),
+    base: str = typer.Option(
+        "", "--base", "-b", help="Compare against this branch instead of staged diff."
+    ),
     stat: bool = typer.Option(False, "--stat", help="Show diffstat summary instead of full diff."),
 ) -> None:
     """Show the current git diff (staged or branch diff).
@@ -55,6 +58,7 @@ def diff(
     if stat:
         # Print a quick stat summary from parsed diff
         from zonny_core.git.diff_parser import diff_stats, parse_diff
+
         files = parse_diff(raw)
         stats = diff_stats(files)
         console.print(
@@ -88,4 +92,8 @@ def log(
         raise typer.Exit(0)
 
     lines = log_text.splitlines()[:n]
-    print_panel("\n".join(lines), title=f"Git Log ({from_ref or 'beginning'} → {to_ref})", border_style="cyan")
+    print_panel(
+        "\n".join(lines),
+        title=f"Git Log ({from_ref or 'beginning'} → {to_ref})",
+        border_style="cyan",
+    )

@@ -6,6 +6,7 @@ patched in-memory so no real git operations happen.
 Note: Typer's CliRunner merges stdout and stderr into result.output, so
 error and warning messages are checked in result.output.
 """
+
 from __future__ import annotations
 
 import json
@@ -13,7 +14,6 @@ import re
 from pathlib import Path
 from unittest.mock import patch
 
-import pytest
 from typer.testing import CliRunner
 
 from tests.conftest import MockLLMProvider

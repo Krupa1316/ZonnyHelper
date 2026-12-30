@@ -49,9 +49,9 @@ zonny-ai-attach = "zonny_ai.cli_extension:attach"
 ai = "zonny_ai.cli_extension:attach"
 
 [project.urls]
-Homepage   = "https://github.com/Saridena/zonny"
-Repository = "https://github.com/Saridena/zonny"
-Issues     = "https://github.com/Saridena/zonny/issues"
+Homepage   = "https://github.com/Krupa1316/ZonnyHelper"
+Repository = "https://github.com/Krupa1316/ZonnyHelper"
+Issues     = "https://github.com/Krupa1316/ZonnyHelper/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/zonny_ai"]

@@ -3,6 +3,7 @@
 All keys are stored in ~/.zonny/config.toml with file permissions 600
 (owner read/write only) — they never touch the project directory.
 """
+
 from __future__ import annotations
 
 import os
@@ -34,7 +35,7 @@ console = Console()
 
 # ── Config file location ──────────────────────────────────────────────────────
 
-_GLOBAL_CONFIG_DIR  = Path.home() / ".zonny"
+_GLOBAL_CONFIG_DIR = Path.home() / ".zonny"
 _GLOBAL_CONFIG_FILE = _GLOBAL_CONFIG_DIR / "config.toml"
 
 _SUPPORTED_PROVIDERS = ("anthropic", "openai", "gemini", "ollama")
@@ -58,6 +59,7 @@ _DEFAULT_CONFIG: dict[str, Any] = {
 
 
 # ── Internal helpers ──────────────────────────────────────────────────────────
+
 
 def _load_config() -> dict[str, Any]:
     """Load global config file, returning defaults if file doesn't exist."""
@@ -94,6 +96,7 @@ def _deep_set(cfg: dict, section: str, key: str, value: Any) -> None:
 
 
 # ── Commands ──────────────────────────────────────────────────────────────────
+
 
 @app.command("set-key")
 def set_key(

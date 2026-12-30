@@ -1,7 +1,7 @@
 """Unit tests for the configuration loader."""
+
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 import pytest
@@ -37,7 +37,9 @@ class TestLoadConfig:
         config = load_config()
         assert isinstance(config, ZonnyConfig)
 
-    def test_default_provider_is_anthropic(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_default_provider_is_anthropic(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         # Isolate from any real config file so pure defaults apply
         monkeypatch.setattr(
             "zonny_core.config.loader._global_config_path",
@@ -67,7 +69,9 @@ class TestLoadConfig:
         config = load_config()
         assert config.llm.provider == "gemini"
 
-    def test_cli_override_beats_project_config(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_cli_override_beats_project_config(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         (tmp_path / ".zonny.toml").write_text('[llm]\nprovider = "gemini"\n')
         monkeypatch.chdir(tmp_path)
         config = load_config({"llm": {"provider": "openai"}})

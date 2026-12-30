@@ -1,4 +1,4 @@
-﻿"""Abstract base class for all LLM providers in zonny-helper.
+"""Abstract base class for all LLM providers in zonny-helper.
 
 Any new provider must subclass BaseLLMProvider and implement:
   - generate()
@@ -7,10 +7,11 @@ Any new provider must subclass BaseLLMProvider and implement:
 
 The rest of the CLI is completely provider-agnostic; it only calls these methods.
 """
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Iterator
+from collections.abc import Iterator
 
 
 class BaseLLMProvider(ABC):

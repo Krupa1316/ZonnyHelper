@@ -11,6 +11,7 @@ Two usage patterns:
     # Local port shorthand (most common for local deploys)
     result = HealthChecker().smoke_test(port=8000)
 """
+
 from __future__ import annotations
 
 import time

@@ -15,6 +15,7 @@ Error classes:
                     the developer must fix the code.
     "unknown"     — cannot determine; no patch is attempted, explanation only.
 """
+
 from __future__ import annotations
 
 import json
@@ -27,19 +28,19 @@ from pathlib import Path
 class PatchSuggestion:
     """A targeted edit to one of the generated config files."""
 
-    file: str          # e.g. "Dockerfile", "fly.toml", "docker-compose.yml"
-    description: str   # human-readable explanation of the change
-    old_snippet: str   # text to locate in the file (empty → append-only patch)
-    new_snippet: str   # replacement (or appended) text
+    file: str  # e.g. "Dockerfile", "fly.toml", "docker-compose.yml"
+    description: str  # human-readable explanation of the change
+    old_snippet: str  # text to locate in the file (empty → append-only patch)
+    new_snippet: str  # replacement (or appended) text
 
 
 @dataclass
 class DiagnosisResult:
     """Structured output from the AI error classifier."""
 
-    error_class: str                         # "deployment" | "development" | "unknown"
-    explanation: str                         # plain-English explanation
-    fix_suggestion: str                      # what the developer should do
+    error_class: str  # "deployment" | "development" | "unknown"
+    explanation: str  # plain-English explanation
+    fix_suggestion: str  # what the developer should do
     patch: PatchSuggestion | None = field(default=None)  # only for deployment errors
 
 
@@ -102,6 +103,7 @@ def _diagnose_prompt(log: str) -> str:
 
 
 # ── Public API ─────────────────────────────────────────────────────────────────
+
 
 def classify_and_diagnose(log: str, llm: object) -> DiagnosisResult:
     """Call *llm* to classify *log* and produce a :class:`DiagnosisResult`.

@@ -1,10 +1,11 @@
-﻿r"""Simple file-based LLM response cache for zonny-helper.
+r"""Simple file-based LLM response cache for zonny-helper.
 
 Caches responses by a hash of (provider, model, prompt, system) so that
 identical requests don't make redundant API calls during development.
 
 Cache is stored at:  ~/.cache/zonny/llm_cache/  (or %LOCALAPPDATA%\zonny\llm_cache\ on Windows)
 """
+
 from __future__ import annotations
 
 import hashlib
