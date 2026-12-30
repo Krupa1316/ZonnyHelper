@@ -4,10 +4,10 @@ Adds two commands to the `zonny tree` group:
   enrich  — annotate entities in .zonny/tree.json with LLM flow labels
   query   — ask natural-language questions about the codebase
 """
+
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 import typer
 
@@ -18,24 +18,25 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 
-_TREE_PATH     = Path(".zonny/tree.json")
+_TREE_PATH = Path(".zonny/tree.json")
 _ENRICHED_PATH = Path(".zonny/enriched-tree.json")
 
 
 @app.command()
 def enrich(
-    provider: Optional[str] = typer.Option(None, "--provider", "-p"),  # noqa: UP007
+    provider: str | None = typer.Option(None, "--provider", "-p"),  # noqa: UP007
 ) -> None:
     """[bold]CONDITION 4:[/bold] Add semantic labels to entity tree with AI.
 
     Reads [bold].zonny/tree.json[/bold] (produced by `zonny tree build`) and augments
     every entity with semantic flow labels, complexity indicators, and AI-generated
     descriptions.
-    
+
     This is [bold]Condition 4: Semantic Labeling[/bold] — understanding intent and
     meaning, not just structure.
     """
     from rich.console import Console
+
     from zonny_ai.llm.prompts import enrich_prompt
     from zonny_ai.llm.router import get_provider
     from zonny_core.config.loader import load_config
@@ -57,25 +58,21 @@ def enrich(
         raise typer.Exit(1) from exc
 
     import json
+
     tree_data = json.loads(_TREE_PATH.read_text())
-    
+
     # Extract just entity names for enrichment
     entities = tree_data.get("entities", [])
     if not entities:
         error("No entities found in tree. Tree may be empty.")
         raise typer.Exit(1)
-    
+
     # Build list of entities to enrich
     entity_list = [
-        {
-            "entity": e["name"],
-            "type": e["type"],
-            "file": e["file"],
-            "line": e["start_line"]
-        }
+        {"entity": e["name"], "type": e["type"], "file": e["file"], "line": e["start_line"]}
         for e in entities[:500]  # Limit to avoid token overflow
     ]
-    
+
     console.print(f"[dim]Enriching {len(entity_list)} entities...[/dim]")
 
     with console.status("[bold green]Enriching entity tree with AI...[/bold green]"):
@@ -85,24 +82,24 @@ def enrich(
     try:
         # Parse AI response - should be JSON array
         enriched_entities = json.loads(response)
-        
+
         # Merge enrichment back into original tree data
         entity_map = {e["entity"]: e for e in enriched_entities if isinstance(e, dict)}
-        
+
         for entity in tree_data["entities"]:
             if entity["name"] in entity_map:
                 enrichment = entity_map[entity["name"]]
                 entity["flow_labels"] = enrichment.get("flow_labels", [])
                 entity["complexity"] = enrichment.get("complexity", "unknown")
                 entity["ai_label"] = enrichment.get("ai_label", "")
-        
+
         # Save enriched tree
         _ENRICHED_PATH.parent.mkdir(parents=True, exist_ok=True)
         _ENRICHED_PATH.write_text(json.dumps(tree_data, indent=2), encoding="utf-8")
-        
+
         success(f"Enriched tree written to {_ENRICHED_PATH}")
         console.print(f"[dim]Added semantic labels to {len(entity_map)} entities[/dim]")
-        
+
     except json.JSONDecodeError as exc:
         error(f"Failed to parse AI response: {exc}")
         # Save partial result
@@ -115,7 +112,7 @@ def enrich(
 @app.command()
 def query(
     question: str = typer.Argument(..., help="Natural-language question about the codebase."),
-    provider: Optional[str] = typer.Option(None, "--provider", "-p"),  # noqa: UP007
+    provider: str | None = typer.Option(None, "--provider", "-p"),  # noqa: UP007
 ) -> None:
     """Ask a [bold]natural-language question[/bold] about the codebase.
 
@@ -124,10 +121,11 @@ def query(
     - What writes to a database table?
     - Which code handles authentication?
     - Where is error handling implemented?
-    
+
     This uses [bold]Condition 4: Semantic Labeling[/bold] — AI understands intent.
     """
     from rich.console import Console
+
     from zonny_ai.llm.prompts import query_prompt
     from zonny_ai.llm.router import get_provider
     from zonny_core.config.loader import load_config
@@ -136,10 +134,13 @@ def query(
     console = Console()
     tree_file = _ENRICHED_PATH if _ENRICHED_PATH.exists() else _TREE_PATH
     if not tree_file.exists():
-        error("No tree file found. Run `zonny tree build` (and optionally `zonny tree enrich`) first.")
+        error(
+            "No tree file found. Run `zonny tree build` (and optionally `zonny tree enrich`) first."
+        )
         raise typer.Exit(1)
 
     import json
+
     tree_data = json.loads(tree_file.read_text())
 
     try:
@@ -154,7 +155,7 @@ def query(
 
     # Truncate tree data to avoid token overflow
     tree_summary = json.dumps(tree_data, indent=2)[:12000]
-    
+
     with console.status("[bold green]Querying codebase...[/bold green]"):
         system, user = query_prompt(question, tree_summary)
         answer = llm.generate(user, system)

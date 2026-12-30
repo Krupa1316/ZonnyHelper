@@ -25,6 +25,7 @@ Public surface
   detect_tunnels()   -> TunnelDetectResult
   auto_publish(...)  -> str (public URL)  raises PublishError on failure
 """
+
 from __future__ import annotations
 
 import base64
@@ -39,9 +40,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable
 
 # ---------------------------------------------------------------------------
 # Data classes
@@ -52,9 +53,9 @@ from typing import Callable
 class CloudflareTunnel:
     id: str
     name: str
-    active: bool        # has live connections right now
-    has_creds: bool     # credential JSON available locally
-    token: str | None   # service token (Windows only)
+    active: bool  # has live connections right now
+    has_creds: bool  # credential JSON available locally
+    token: str | None  # service token (Windows only)
 
 
 @dataclass
@@ -107,10 +108,15 @@ def detect_tunnels() -> TunnelDetectResult:
         active = bool(t.get("connections"))
         has_creds = (cf_dir / f"{tid}.json").exists()
         token = service_token_map.get(tid) or service_token_map.get(name.lower())
-        tunnels.append(CloudflareTunnel(
-            id=tid, name=name, active=active,
-            has_creds=has_creds, token=token,
-        ))
+        tunnels.append(
+            CloudflareTunnel(
+                id=tid,
+                name=name,
+                active=active,
+                has_creds=has_creds,
+                token=token,
+            )
+        )
 
     return TunnelDetectResult(
         cloudflared_present=True,
@@ -123,7 +129,9 @@ def _extract_service_tokens() -> dict[str, str]:
     try:
         out = subprocess.check_output(
             [
-                "powershell", "-NoProfile", "-Command",
+                "powershell",
+                "-NoProfile",
+                "-Command",
                 "Get-WmiObject Win32_Service | Where-Object { $_.Name -like '*cloudflared*' }"
                 " | Select-Object -ExpandProperty PathName",
             ],
@@ -172,7 +180,9 @@ class CloudflareAPI:
         url = f"{_CF_API}{path}"
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(
-            url, data=data, method=method,
+            url,
+            data=data,
+            method=method,
             headers={
                 "Authorization": f"Bearer {self._token}",
                 "Content-Type": "application/json",
@@ -308,7 +318,11 @@ def auto_publish(
             "The service token is missing or malformed."
         )
 
-    _step(1, f"Tunnel: {tunnel.name}  |  account: {account_id[:8]}...  |  id: {tunnel.id[:8]}...", "ok")
+    _step(
+        1,
+        f"Tunnel: {tunnel.name}  |  account: {account_id[:8]}...  |  id: {tunnel.id[:8]}...",
+        "ok",
+    )
 
     # -- Step 2: Resolve hostname ----------------------------------------------
     _step(2, "Resolving public hostname...", "running")
@@ -345,8 +359,14 @@ def auto_publish(
     _step(3, f"Setting ingress rule  {final_hostname}  ->  localhost:{port} ...", "running")
 
     existing_ingress = _safe_fetch_ingress(cf, account_id, tunnel.id)
-    filtered = [r for r in existing_ingress if r.get("hostname") and r.get("hostname") != final_hostname]
-    new_rule: dict = {"hostname": final_hostname, "originRequest": {}, "service": f"http://localhost:{port}"}
+    filtered = [
+        r for r in existing_ingress if r.get("hostname") and r.get("hostname") != final_hostname
+    ]
+    new_rule: dict = {
+        "hostname": final_hostname,
+        "originRequest": {},
+        "service": f"http://localhost:{port}",
+    }
     try:
         cf.set_tunnel_ingress(account_id, tunnel.id, [new_rule] + filtered)
     except PublishError as exc:
@@ -355,7 +375,11 @@ def auto_publish(
     _step(3, f"Ingress rule saved: {final_hostname} -> localhost:{port}", "ok")
 
     # -- Step 4: Create / update DNS CNAME ------------------------------------
-    _step(4, f"Creating DNS CNAME  {final_hostname}  -> {tunnel.id[:8]}.cfargotunnel.com ...", "running")
+    _step(
+        4,
+        f"Creating DNS CNAME  {final_hostname}  -> {tunnel.id[:8]}.cfargotunnel.com ...",
+        "running",
+    )
 
     try:
         zone_id = cf.get_zone_id(domain)
@@ -436,7 +460,9 @@ def _launch_cloudflared(cf_path: str, tunnel: CloudflareTunnel) -> subprocess.Po
             f.write(json.dumps(synth))
         tmp_creds = creds_path
     else:
-        raise PublishError(f"Tunnel '{tunnel.name}' has no credentials. Run 'cloudflared tunnel login'.")
+        raise PublishError(
+            f"Tunnel '{tunnel.name}' has no credentials. Run 'cloudflared tunnel login'."
+        )
 
     creds_yaml = creds_path.replace("\\", "/")
     cfg_yaml = f"tunnel: {tunnel.id}\ncredentials-file: {creds_yaml}\n"
@@ -446,8 +472,10 @@ def _launch_cloudflared(cf_path: str, tunnel: CloudflareTunnel) -> subprocess.Po
 
     proc = subprocess.Popen(
         [cf_path, "--config", cfg_path, "tunnel", "run", tunnel.id],
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        text=True, bufsize=1,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
     )
 
     def _drain() -> None:

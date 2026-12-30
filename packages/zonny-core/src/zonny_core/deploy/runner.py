@@ -11,12 +11,13 @@ Supported targets:
   fly.io, railway, cloud-run, azure-container,
   systemd, process
 """
+
 from __future__ import annotations
 
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from zonny_core.deploy.profile import DeployProfile
 
@@ -50,19 +51,19 @@ def run(
         each step so the caller can show progress.
     """
     runners = {
-        "docker":           _run_docker,
-        "docker-compose":   _run_compose,
-        "kubernetes":       _run_kubernetes,
-        "helm":             _run_helm,
-        "ec2":              _run_ec2,
-        "ecs-fargate":      _run_ecs,
-        "lambda":           _run_lambda,
-        "fly.io":           _run_flyio,
-        "railway":          _run_railway,
-        "cloud-run":        _run_cloudrun,
-        "azure-container":  _run_azure,
-        "systemd":          _run_systemd,
-        "process":          _run_process,
+        "docker": _run_docker,
+        "docker-compose": _run_compose,
+        "kubernetes": _run_kubernetes,
+        "helm": _run_helm,
+        "ec2": _run_ec2,
+        "ecs-fargate": _run_ecs,
+        "lambda": _run_lambda,
+        "fly.io": _run_flyio,
+        "railway": _run_railway,
+        "cloud-run": _run_cloudrun,
+        "azure-container": _run_azure,
+        "systemd": _run_systemd,
+        "process": _run_process,
     }
     fn = runners.get(target)
     if fn is None:
@@ -71,6 +72,7 @@ def run(
 
 
 # ── Shared subprocess helper ──────────────────────────────────────────────────
+
 
 def _run_streaming(cmd: list[str], cwd: Path) -> str:
     """Run *cmd* in *cwd*, streaming output to stdout and capturing it."""
@@ -98,6 +100,7 @@ def _run_streaming(cmd: list[str], cwd: Path) -> str:
 
 
 # ── Target runners ─────────────────────────────────────────────────────────────
+
 
 def _run_docker(p: DeployProfile, d: Path, step: Callable) -> None:
     step("1/2", "Building Docker image…")
@@ -137,14 +140,18 @@ def _run_ecs(p: DeployProfile, d: Path, step: Callable) -> None:
     _run_streaming(["docker", "build", "-t", p.project, "."], d)
     step("2/3", "Registering ECS task definition…")
     _run_streaming(
-        ["aws", "ecs", "register-task-definition", "--cli-input-json",
-         f"file://{d}/task-definition.json"],
+        [
+            "aws",
+            "ecs",
+            "register-task-definition",
+            "--cli-input-json",
+            f"file://{d}/task-definition.json",
+        ],
         d,
     )
     step("3/3", "Creating/updating ECS service…")
     _run_streaming(
-        ["aws", "ecs", "create-service", "--cli-input-json",
-         f"file://{d}/ecs-service.json"],
+        ["aws", "ecs", "create-service", "--cli-input-json", f"file://{d}/ecs-service.json"],
         d,
     )
 
@@ -154,11 +161,16 @@ def _run_lambda(p: DeployProfile, d: Path, step: Callable) -> None:
     _run_streaming(["sam", "build"], d)
     step("2/3", "Deploying to AWS Lambda via SAM…")
     _run_streaming(
-        ["sam", "deploy",
-         "--stack-name", p.project,
-         "--capabilities", "CAPABILITY_IAM",
-         "--resolve-s3",
-         "--no-confirm-changeset"],
+        [
+            "sam",
+            "deploy",
+            "--stack-name",
+            p.project,
+            "--capabilities",
+            "CAPABILITY_IAM",
+            "--resolve-s3",
+            "--no-confirm-changeset",
+        ],
         d,
     )
     step("3/3", f"Lambda function '{p.project}' deployed.")
@@ -168,8 +180,7 @@ def _run_helm(p: DeployProfile, d: Path, step: Callable) -> None:
     chart_dir = d / "helm" / p.project
     step("1/2", f"Installing/upgrading Helm release '{p.project}'…")
     _run_streaming(
-        ["helm", "upgrade", "--install", p.project, str(chart_dir),
-         "--wait", "--timeout", "5m0s"],
+        ["helm", "upgrade", "--install", p.project, str(chart_dir), "--wait", "--timeout", "5m0s"],
         d,
     )
     step("2/2", f"Waiting for rollout of deployment/{p.project}…")
@@ -196,24 +207,39 @@ def _run_railway(p: DeployProfile, d: Path, step: Callable) -> None:
 def _run_cloudrun(p: DeployProfile, d: Path, step: Callable) -> None:
     step("1/3", "Submitting build to Google Cloud Build…")
     _run_streaming(
-        ["gcloud", "builds", "submit",
-         "--config", str(d / "cloudbuild.yaml"), "."],
+        ["gcloud", "builds", "submit", "--config", str(d / "cloudbuild.yaml"), "."],
         d,
     )
     step("2/3", "Deploying to Cloud Run…")
     _run_streaming(
-        ["gcloud", "run", "services", "replace",
-         str(d / "service.yaml"),
-         "--region", "us-central1",
-         "--platform", "managed"],
+        [
+            "gcloud",
+            "run",
+            "services",
+            "replace",
+            str(d / "service.yaml"),
+            "--region",
+            "us-central1",
+            "--platform",
+            "managed",
+        ],
         d,
     )
     step("3/3", "Making Cloud Run service publicly accessible…")
     _run_streaming(
-        ["gcloud", "run", "services", "add-iam-policy-binding", p.project,
-         "--region", "us-central1",
-         "--member", "allUsers",
-         "--role", "roles/run.invoker"],
+        [
+            "gcloud",
+            "run",
+            "services",
+            "add-iam-policy-binding",
+            p.project,
+            "--region",
+            "us-central1",
+            "--member",
+            "allUsers",
+            "--role",
+            "roles/run.invoker",
+        ],
         d,
     )
 
@@ -221,21 +247,30 @@ def _run_cloudrun(p: DeployProfile, d: Path, step: Callable) -> None:
 def _run_azure(p: DeployProfile, d: Path, step: Callable) -> None:
     step("1/3", "Building and pushing image to Azure Container Registry…")
     _run_streaming(
-        ["az", "acr", "build",
-         "--registry", "$ACR_NAME",
-         "--image", f"{p.project}:latest", "."],
+        ["az", "acr", "build", "--registry", "$ACR_NAME", "--image", f"{p.project}:latest", "."],
         d,
     )
     step("2/3", "Creating Azure Container Instance…")
     _run_streaming(
-        ["az", "container", "create",
-         "--resource-group", "$RESOURCE_GROUP",
-         "--name", p.project,
-         "--image", f"$ACR_NAME.azurecr.io/{p.project}:latest",
-         "--ports", str(p.port),
-         "--dns-name-label", p.project,
-         "--memory", str(round(int(p.estimated_memory.replace("MB", "").replace("GB", "000")) / 1024, 1)),
-         "--cpu", "1"],
+        [
+            "az",
+            "container",
+            "create",
+            "--resource-group",
+            "$RESOURCE_GROUP",
+            "--name",
+            p.project,
+            "--image",
+            f"$ACR_NAME.azurecr.io/{p.project}:latest",
+            "--ports",
+            str(p.port),
+            "--dns-name-label",
+            p.project,
+            "--memory",
+            str(round(int(p.estimated_memory.replace("MB", "").replace("GB", "000")) / 1024, 1)),
+            "--cpu",
+            "1",
+        ],
         d,
     )
     step("3/3", f"Azure Container Instance '{p.project}' deployed.")
@@ -300,4 +335,5 @@ def _find_windows_bash() -> str | None:
             return p
     # Try $PATH
     import shutil
+
     return shutil.which("bash")

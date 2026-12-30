@@ -3,18 +3,19 @@
 All tests patch `_run_streaming` so no real tools (docker, flyctl, etc.)
 are required on the test host.
 """
+
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import patch
 
 import pytest
 
 from zonny_core.deploy.profile import DeployProfile
 from zonny_core.deploy.runner import DeployError, run
 
-
 # ── Helpers ────────────────────────────────────────────────────────────────────
+
 
 def _make_profile(**overrides) -> DeployProfile:
     defaults = dict(
@@ -41,6 +42,7 @@ PATCH = "zonny_core.deploy.runner._run_streaming"
 
 # ── Dispatch ───────────────────────────────────────────────────────────────────
 
+
 class TestRunDispatch:
     def test_unknown_target_raises_deploy_error(self, tmp_path: Path) -> None:
         profile = _make_profile()
@@ -50,10 +52,19 @@ class TestRunDispatch:
     def test_all_known_targets_are_dispatched(self, tmp_path: Path) -> None:
         """Smoke-test that every valid target string has a runner registered."""
         known = [
-            "docker", "docker-compose", "kubernetes", "helm",
-            "ec2", "ecs-fargate", "lambda",
-            "fly.io", "railway", "cloud-run", "azure-container",
-            "systemd", "process",
+            "docker",
+            "docker-compose",
+            "kubernetes",
+            "helm",
+            "ec2",
+            "ecs-fargate",
+            "lambda",
+            "fly.io",
+            "railway",
+            "cloud-run",
+            "azure-container",
+            "systemd",
+            "process",
         ]
         profile = _make_profile()
         # Create stub files that some runners check for
@@ -75,6 +86,7 @@ class TestRunDispatch:
 
 
 # ── docker ─────────────────────────────────────────────────────────────────────
+
 
 class TestDockerRunner:
     def test_builds_and_runs_container(self, tmp_path: Path) -> None:
@@ -102,6 +114,7 @@ class TestDockerRunner:
 
 # ── docker-compose ─────────────────────────────────────────────────────────────
 
+
 class TestComposeRunner:
     def test_calls_compose_up(self, tmp_path: Path) -> None:
         profile = _make_profile()
@@ -121,6 +134,7 @@ class TestComposeRunner:
 
 
 # ── kubernetes ─────────────────────────────────────────────────────────────────
+
 
 class TestKubernetesRunner:
     def test_applies_manifests_and_waits(self, tmp_path: Path) -> None:
@@ -143,6 +157,7 @@ class TestKubernetesRunner:
 
 # ── helm ───────────────────────────────────────────────────────────────────────
 
+
 class TestHelmRunner:
     def test_calls_helm_upgrade_install(self, tmp_path: Path) -> None:
         profile = _make_profile()
@@ -164,6 +179,7 @@ class TestHelmRunner:
 
 # ── ec2 ────────────────────────────────────────────────────────────────────────
 
+
 class TestEC2Runner:
     def test_raises_deploy_error_with_instructions(self, tmp_path: Path) -> None:
         profile = _make_profile()
@@ -172,6 +188,7 @@ class TestEC2Runner:
 
 
 # ── ecs-fargate ────────────────────────────────────────────────────────────────
+
 
 class TestECSRunner:
     def test_three_step_pipeline(self, tmp_path: Path) -> None:
@@ -190,6 +207,7 @@ class TestECSRunner:
 
 
 # ── lambda ─────────────────────────────────────────────────────────────────────
+
 
 class TestLambdaRunner:
     def test_calls_sam_build_and_deploy(self, tmp_path: Path) -> None:
@@ -217,6 +235,7 @@ class TestLambdaRunner:
 
 # ── fly.io ─────────────────────────────────────────────────────────────────────
 
+
 class TestFlyioRunner:
     def test_calls_flyctl_deploy(self, tmp_path: Path) -> None:
         profile = _make_profile()
@@ -238,6 +257,7 @@ class TestFlyioRunner:
 
 # ── railway ────────────────────────────────────────────────────────────────────
 
+
 class TestRailwayRunner:
     def test_calls_railway_up(self, tmp_path: Path) -> None:
         profile = _make_profile()
@@ -256,6 +276,7 @@ class TestRailwayRunner:
 
 
 # ── cloud-run ──────────────────────────────────────────────────────────────────
+
 
 class TestCloudRunRunner:
     def test_three_gcloud_calls(self, tmp_path: Path) -> None:
@@ -287,6 +308,7 @@ class TestCloudRunRunner:
 
 # ── azure-container ────────────────────────────────────────────────────────────
 
+
 class TestAzureRunner:
     def test_three_step_pipeline(self, tmp_path: Path) -> None:
         profile = _make_profile()
@@ -311,6 +333,7 @@ class TestAzureRunner:
 
 
 # ── systemd ────────────────────────────────────────────────────────────────────
+
 
 class TestSystemdRunner:
     def test_four_step_pipeline(self, tmp_path: Path) -> None:
@@ -349,6 +372,7 @@ class TestSystemdRunner:
 
 # ── process ────────────────────────────────────────────────────────────────────
 
+
 class TestProcessRunner:
     def test_executes_run_sh(self, tmp_path: Path) -> None:
         profile = _make_profile()
@@ -367,8 +391,10 @@ class TestProcessRunner:
         """On non-Windows platforms, chmod +x should be called before run.sh."""
         profile = _make_profile()
         (tmp_path / "run.sh").write_text("#!/bin/bash\necho hi\n")
-        with patch(PATCH, return_value="") as mock, \
-             patch("zonny_core.deploy.runner.sys") as mock_sys:
+        with (
+            patch(PATCH, return_value="") as mock,
+            patch("zonny_core.deploy.runner.sys") as mock_sys,
+        ):
             mock_sys.platform = "linux"
             run(profile, "process", tmp_path)
         calls = [c.args[0] for c in mock.call_args_list]
@@ -379,8 +405,7 @@ class TestProcessRunner:
         profile = _make_profile()
         (tmp_path / "run.sh").write_text("#!/bin/bash\necho hi\n")
         steps: list[str] = []
-        with patch(PATCH, return_value=""), \
-             patch("zonny_core.deploy.runner.sys") as mock_sys:
+        with patch(PATCH, return_value=""), patch("zonny_core.deploy.runner.sys") as mock_sys:
             mock_sys.platform = "linux"
             run(profile, "process", tmp_path, on_step=lambda n, d: steps.append(n))
         assert len(steps) == 2

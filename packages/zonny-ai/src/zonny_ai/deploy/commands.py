@@ -5,10 +5,10 @@ Adds AI commands based on the four conditions:
   plan      — CONDITION 2: Natural language strategy recommendation
   diagnose  — CONDITION 3: Failure diagnosis from logs + context
 """
+
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Optional
 
 import typer
 from rich.console import Console
@@ -28,51 +28,58 @@ app = typer.Typer(
 console = Console()
 
 _PROFILE_PATH = Path(".zonny/deploy-profile.json")
-_PLAN_PATH    = Path(".zonny/deploy-plan.json")
-_ERROR_LOG    = Path(".zonny/last-error.log")
+_PLAN_PATH = Path(".zonny/deploy-plan.json")
+_ERROR_LOG = Path(".zonny/last-error.log")
 
 
 @app.command()
 def refine(
-    provider: Optional[str] = typer.Option(None, "--provider", "-p"),  # noqa: UP007
+    provider: str | None = typer.Option(None, "--provider", "-p"),  # noqa: UP007
     profile_path: str = typer.Option(str(_PROFILE_PATH), "--profile"),
 ) -> None:
     """[bold]CONDITION 1:[/bold] Disambiguate ambiguous scan results with AI.
-    
+
     When `zonny deploy scan` detects multiple frameworks, entry points, or ports,
     deterministic rules cannot decide which is correct. AI examines the actual
     code to determine which framework is truly used, which entry point is called,
     and which port is actually bound.
-    
+
     This is [bold]Condition 1: Ambiguity[/bold] — when determinism produces
     multiple equally valid answers.
     """
     from zonny_core.deploy.profile import DeployProfile  # noqa: PLC0415
-    
+
     pp = Path(profile_path)
     if not pp.exists():
         error(f"Profile not found: {pp}")
         error("Run [bold]zonny deploy scan[/bold] first")
         raise typer.Exit(1)
-    
+
     profile = DeployProfile.load(pp)
-    
+
     # Check if refinement is needed
     if not profile.ambiguity.needs_ai:
         from zonny_core.utils.output import info  # noqa: PLC0415
+
         info("No ambiguity detected — profile is already clear")
         console.print("[dim]Nothing to refine. Profile is deterministic.[/dim]")
         raise typer.Exit(0)
-    
+
     # Show what needs disambiguation
     console.print("[bold yellow]Ambiguity detected:[/bold yellow]")
     if profile.ambiguity.multiple_frameworks:
-        console.print(f"  • Multiple frameworks: {', '.join(profile.ambiguity.multiple_frameworks)}")
+        console.print(
+            f"  • Multiple frameworks: {', '.join(profile.ambiguity.multiple_frameworks)}"
+        )
     if profile.ambiguity.multiple_entry_points:
-        console.print(f"  • Multiple entry points: {', '.join(profile.ambiguity.multiple_entry_points)}")
+        console.print(
+            f"  • Multiple entry points: {', '.join(profile.ambiguity.multiple_entry_points)}"
+        )
     if profile.ambiguity.conflicting_ports:
-        console.print(f"  • Conflicting ports: {', '.join(map(str, profile.ambiguity.conflicting_ports))}")
-    
+        console.print(
+            f"  • Conflicting ports: {', '.join(map(str, profile.ambiguity.conflicting_ports))}"
+        )
+
     # Get LLM
     try:
         cfg = load_config({})
@@ -83,7 +90,7 @@ def refine(
     except Exception as exc:  # noqa: BLE001
         error(f"LLM setup failed: {exc}")
         raise typer.Exit(1) from exc
-    
+
     # Build disambiguation prompt
     system = (
         "You are a deployment expert analyzing a codebase. "
@@ -92,7 +99,7 @@ def refine(
         "Output ONLY valid JSON with keys: framework, entry_point, port. "
         "If a field is unambiguous, return the current value."
     )
-    
+
     prompt = f"""Profile ambiguity analysis:
 
 Project: {profile.project}
@@ -104,9 +111,9 @@ Current detection:
   Port: {profile.port}
 
 Ambiguity:
-  • Multiple frameworks detected: {profile.ambiguity.multiple_frameworks or 'none'}
-  • Multiple entry points found: {profile.ambiguity.multiple_entry_points or 'none'}
-  • Conflicting ports in code: {profile.ambiguity.conflicting_ports or 'none'}
+  • Multiple frameworks detected: {profile.ambiguity.multiple_frameworks or "none"}
+  • Multiple entry points found: {profile.ambiguity.multiple_entry_points or "none"}
+  • Conflicting ports in code: {profile.ambiguity.conflicting_ports or "none"}
 
 Examine the actual code to determine:
 1. Which framework is actually instantiated and used?
@@ -121,12 +128,13 @@ Respond with JSON:
   "rationale": "<brief explanation of how you determined this>"
 }}
 """
-    
+
     with console.status("[bold green]Disambiguating with AI...[/bold green]"):
         response = llm.generate(prompt, system)
-    
+
     # Parse response
     import json  # noqa: PLC0415
+
     try:
         # Clean markdown fences if present
         clean = response.strip()
@@ -134,9 +142,9 @@ Respond with JSON:
             clean = "\n".join(clean.splitlines()[1:])
         if clean.endswith("```"):
             clean = "\n".join(clean.splitlines()[:-1])
-        
+
         refined = json.loads(clean)
-        
+
         # Update profile
         if "framework" in refined:
             profile.framework = refined["framework"]
@@ -144,32 +152,30 @@ Respond with JSON:
             profile.entry_point = refined["entry_point"]
         if "port" in refined:
             profile.port = int(refined["port"])
-        
+
         # Mark as AI-refined and clear ambiguity
         profile.ai_refined = True
         profile.ambiguity.needs_ai = False
-        
+
         # Rebuild start command with refined values
         from zonny_core.deploy.scanner import _detect_start_cmd  # noqa: PLC0415
+
         profile.start_cmd = _detect_start_cmd(
-            profile.language,
-            profile.framework,
-            profile.entry_point,
-            profile.port
+            profile.language, profile.framework, profile.entry_point, profile.port
         )
-        
+
         # Save
         profile.write(pp)
-        
+
         success("Profile refined with AI disambiguation")
-        console.print(f"\n[bold]Refined values:[/bold]")
+        console.print("\n[bold]Refined values:[/bold]")
         console.print(f"  • Framework: [green]{profile.framework}[/green]")
         console.print(f"  • Entry Point: [green]{profile.entry_point}[/green]")
         console.print(f"  • Port: [green]{profile.port}[/green]")
-        
+
         if "rationale" in refined:
             console.print(f"\n[dim]Rationale: {refined['rationale']}[/dim]")
-        
+
     except json.JSONDecodeError:
         error("AI returned invalid JSON. Using original profile.")
         raise typer.Exit(1)
@@ -177,7 +183,7 @@ Respond with JSON:
 
 @app.command()
 def plan(
-    provider: Optional[str] = typer.Option(None, "--provider", "-p"),  # noqa: UP007
+    provider: str | None = typer.Option(None, "--provider", "-p"),  # noqa: UP007
     json_output: bool = typer.Option(False, "--json"),
 ) -> None:
     """Use AI to [bold]recommend a deployment strategy[/bold].
@@ -200,6 +206,7 @@ def plan(
         run_planner(llm)
 
     import json
+
     plan_data = json.loads(_PLAN_PATH.read_text())
 
     success(f"Strategy saved to {_PLAN_PATH}")
@@ -207,8 +214,8 @@ def plan(
         console.print_json(json.dumps(plan_data))
     else:
         recommended = plan_data.get("recommended_target", "?")
-        strategy    = plan_data.get("strategy", "")
-        rationale   = plan_data.get("rationale", "")
+        strategy = plan_data.get("strategy", "")
+        rationale = plan_data.get("rationale", "")
         alts = plan_data.get("alternatives", [])
         warnings = plan_data.get("warnings", [])
 
@@ -224,13 +231,13 @@ def plan(
             for w in warnings:
                 text += f"  ⚠ {w}\n"
         print_panel(text, title="Deployment Plan", border_style="blue")
-        console.print(f"\n[dim]Next: [bold]zonny deploy generate[/bold][/dim]")
+        console.print("\n[dim]Next: [bold]zonny deploy generate[/bold][/dim]")
 
 
 @app.command()
 def diagnose(
-    log: Optional[str] = typer.Option(None, "--log", "-l"),  # noqa: UP007
-    provider: Optional[str] = typer.Option(None, "--provider", "-p"),  # noqa: UP007
+    log: str | None = typer.Option(None, "--log", "-l"),  # noqa: UP007
+    provider: str | None = typer.Option(None, "--provider", "-p"),  # noqa: UP007
 ) -> None:
     """Use AI to [bold]diagnose a failed deployment[/bold].
 
@@ -255,6 +262,7 @@ def diagnose(
         raise typer.Exit(1) from exc
 
     from zonny_ai.llm.prompts import whybroke_prompt
+
     system, prompt = whybroke_prompt(log_content, "")
     prompt = "CI/Deploy System: docker/kubernetes\n\n" + prompt
 
@@ -267,7 +275,7 @@ def diagnose(
 @app.command(name="auto")
 def auto_cmd(
     path: str = typer.Argument(".", help="Path to the project directory."),
-    provider: Optional[str] = typer.Option(None, "--provider", "-p", help="LLM provider override."),  # noqa: UP007
+    provider: str | None = typer.Option(None, "--provider", "-p", help="LLM provider override."),  # noqa: UP007
     yes: bool = typer.Option(False, "--yes", "-y", help="Skip confirmation prompt."),
     no_ai: bool = typer.Option(False, "--no-ai", help="Use deterministic target selection only."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Scan and plan without deploying."),
@@ -291,7 +299,6 @@ def auto_cmd(
     from zonny_ai.deploy.advisor import deterministic_target, run_advisor  # noqa: PLC0415
     from zonny_core.deploy.env_scanner import scan_env  # noqa: PLC0415
     from zonny_core.deploy.generator import generate  # noqa: PLC0415
-    from zonny_core.deploy.profile import DeployProfile  # noqa: PLC0415
     from zonny_core.deploy.runner import DeployError  # noqa: PLC0415
     from zonny_core.deploy.runner import run as _run_deploy  # noqa: PLC0415
     from zonny_core.deploy.scanner import scan  # noqa: PLC0415
@@ -301,29 +308,33 @@ def auto_cmd(
         error(f"Directory not found: {path}")
         raise typer.Exit(1)
 
-    zonny_dir  = root / ".zonny"
+    zonny_dir = root / ".zonny"
     deploy_dir = zonny_dir / "generated"
     history_path = zonny_dir / "history.json"
-    error_log    = zonny_dir / "last-error.log"
+    error_log = zonny_dir / "last-error.log"
 
     # ── Step 1: Scan app ─────────────────────────────────────────────────────
     with console.status("[bold green]Scanning project…[/bold green]"):
         app_profile = scan(root)
 
-    console.print(f"\n[bold]App:[/bold]  {app_profile.project}  "  
-                  f"[cyan]{app_profile.language}[/cyan]/[cyan]{app_profile.framework or 'generic'}[/cyan]  "
-                  f"port [cyan]{app_profile.port}[/cyan]  "
-                  f"service-type [cyan]{getattr(app_profile, 'service_type', 'web')}[/cyan]")
+    console.print(
+        f"\n[bold]App:[/bold]  {app_profile.project}  "
+        f"[cyan]{app_profile.language}[/cyan]/[cyan]{app_profile.framework or 'generic'}[/cyan]  "
+        f"port [cyan]{app_profile.port}[/cyan]  "
+        f"service-type [cyan]{getattr(app_profile, 'service_type', 'web')}[/cyan]"
+    )
 
     # ── Step 2: Scan environment ─────────────────────────────────────────────
     with console.status("[bold green]Scanning environment…[/bold green]"):
         env_profile = scan_env()
 
     avail_tools = [t for t, ok in env_profile.tools.items() if ok]
-    console.print(f"[bold]Env:[/bold]  {env_profile.os}/{env_profile.arch}  "
-                  f"cloud=[cyan]{env_profile.cloud_context}[/cyan]  "
-                  f"docker=[cyan]{'yes' if env_profile.docker_running else 'no'}[/cyan]  "
-                  f"tools=[cyan]{', '.join(avail_tools) or 'none'}[/cyan]\n")
+    console.print(
+        f"[bold]Env:[/bold]  {env_profile.os}/{env_profile.arch}  "
+        f"cloud=[cyan]{env_profile.cloud_context}[/cyan]  "
+        f"docker=[cyan]{'yes' if env_profile.docker_running else 'no'}[/cyan]  "
+        f"tools=[cyan]{', '.join(avail_tools) or 'none'}[/cyan]\n"
+    )
 
     # ── Step 3: Initialise LLM (shared for C1, C2, and C3/C4 retry loop) ────
     _llm = None
@@ -360,17 +371,17 @@ def auto_cmd(
             recommendation["warnings"].append("AI advisor failed — used deterministic rules.")
 
     target = recommendation["target"]
-    via    = recommendation.get("via", "deterministic")
-    cost   = recommendation.get("monthly_cost_usd")
+    via = recommendation.get("via", "deterministic")
+    cost = recommendation.get("monthly_cost_usd")
     cost_str = f"~${cost:.0f}/mo" if cost is not None else "varies"
 
     # ── Step 5: Show recommendation + confirm ──────────────────────────────
     table = Table(title="Deployment Recommendation", show_header=False)
     table.add_column("Key", style="bold cyan", width=18)
     table.add_column("Value")
-    table.add_row("Target",    f"[bold green]{target}[/bold green]")
+    table.add_row("Target", f"[bold green]{target}[/bold green]")
     table.add_row("Est. Cost", cost_str)
-    table.add_row("Via",       via)
+    table.add_row("Via", via)
     table.add_row("Rationale", recommendation.get("rationale", ""))
     for w in recommendation.get("warnings", []):
         table.add_row("[yellow]Warning[/yellow]", w)
@@ -392,25 +403,30 @@ def auto_cmd(
         console.print(f"  [dim]{f.relative_to(root) if f.is_relative_to(root) else f}[/dim]")
 
     # ── Step 7: Self-healing deploy loop ──────────────────────────────────────
+    import datetime
+    import hashlib  # noqa: E401,PLC0415
+    import time
+
     from zonny_core.deploy.health import HealthChecker, HealthResult  # noqa: PLC0415
     from zonny_core.deploy.patcher import (  # noqa: PLC0415
-        DiagnosisResult, apply_patch, classify_and_diagnose,
+        DiagnosisResult,
+        apply_patch,
+        classify_and_diagnose,
     )
     from zonny_core.utils.output import success as _success  # noqa: PLC0415
-    import hashlib, datetime, time  # noqa: E401,PLC0415
 
-    max_att        = (_deploy_cfg.max_attempts         if _deploy_cfg else 3)
-    hc_path        = (_deploy_cfg.health_check_path    if _deploy_cfg else "/health")
-    hc_retries     = (_deploy_cfg.health_check_retries if _deploy_cfg else 5)
-    auto_rb        = (_deploy_cfg.auto_rollback        if _deploy_cfg else True)
+    max_att = _deploy_cfg.max_attempts if _deploy_cfg else 3
+    hc_path = _deploy_cfg.health_check_path if _deploy_cfg else "/health"
+    hc_retries = _deploy_cfg.health_check_retries if _deploy_cfg else 5
+    auto_rb = _deploy_cfg.auto_rollback if _deploy_cfg else True
 
-    attempt        = 0
-    status         = "success"
-    err_msg        = ""
-    error_class_v  = ""
+    attempt = 0
+    status = "success"
+    err_msg = ""
+    error_class_v = ""
     fix_suggestion = ""
     patches_applied: list[str] = []
-    health_info:    dict = {}
+    health_info: dict = {}
     t0 = time.time()
 
     console.print(f"\n[bold]Deploying [green]{app_profile.project}[/green] → {target}[/bold]\n")
@@ -420,17 +436,19 @@ def auto_cmd(
         if attempt > 1:
             console.print(f"\n[bold yellow]Retry {attempt}/{max_att}[/bold yellow]…\n")
 
-        deploy_log    = ""
+        deploy_log = ""
         deploy_success = False
         try:
             _run_deploy(
-                app_profile, target, deploy_dir,
+                app_profile,
+                target,
+                deploy_dir,
                 on_step=lambda n, d: console.print(f"  [bold cyan][{n}][/bold cyan] {d}"),
             )
             deploy_success = True
         except DeployError as exc:
             deploy_log = exc.log
-            err_msg    = str(exc)
+            err_msg = str(exc)
             zonny_dir.mkdir(exist_ok=True)
             error_log.write_text(exc.log, encoding="utf-8")
             error(f"Deployment failed: {exc}")
@@ -443,8 +461,7 @@ def auto_cmd(
             if health.success:
                 health_info = {"status_code": health.status_code, "latency_ms": health.latency_ms}
                 _success(
-                    f"Health check passed! HTTP {health.status_code} "
-                    f"in {health.latency_ms:.0f} ms"
+                    f"Health check passed! HTTP {health.status_code} in {health.latency_ms:.0f} ms"
                 )
                 status = "success"
                 break  # ✅ Done
@@ -467,22 +484,27 @@ def auto_cmd(
             )
 
         error_class_v = diagnosis.error_class
-        console.print(f"\n[bold red]Diagnosis[/bold red] ({error_class_v}): {diagnosis.explanation}")
+        console.print(
+            f"\n[bold red]Diagnosis[/bold red] ({error_class_v}): {diagnosis.explanation}"
+        )
 
         if error_class_v == "development":
             # Condition 4 — stop retrying ─────────────────────────────────────
-            status         = "dev-error"
+            status = "dev-error"
             fix_suggestion = diagnosis.fix_suggestion
             from rich.panel import Panel  # noqa: PLC0415
-            console.print(Panel(
-                f"[bold red]Zonny stopped retrying.[/bold red]\n"
-                f"This error is in your [bold]application code[/bold], "
-                f"not in the deployment configuration.\n\n"
-                f"[bold]Error:[/bold]   {err_msg[:120]}\n\n"
-                f"[bold]Suggestion:[/bold]\n  {fix_suggestion}",
-                title="[red]Development Error Detected[/red]",
-                border_style="red",
-            ))
+
+            console.print(
+                Panel(
+                    f"[bold red]Zonny stopped retrying.[/bold red]\n"
+                    f"This error is in your [bold]application code[/bold], "
+                    f"not in the deployment configuration.\n\n"
+                    f"[bold]Error:[/bold]   {err_msg[:120]}\n\n"
+                    f"[bold]Suggestion:[/bold]\n  {fix_suggestion}",
+                    title="[red]Development Error Detected[/red]",
+                    border_style="red",
+                )
+            )
             break
 
         if error_class_v == "deployment" and diagnosis.patch and attempt < max_att:
@@ -501,7 +523,7 @@ def auto_cmd(
             )
 
         if attempt >= max_att:
-            status  = "failed"
+            status = "failed"
             err_msg = deploy_log or err_msg or "Exhausted all retry attempts."
             break
         console.print(f"  [dim]Attempt {attempt}/{max_att} failed — retrying…[/dim]")
@@ -513,14 +535,14 @@ def auto_cmd(
 
     # ── Record history ────────────────────────────────────────────────────────
     entry: dict = {
-        "id":        hashlib.sha1(f"{app_profile.project}{time.time()}".encode()).hexdigest()[:8],
+        "id": hashlib.sha1(f"{app_profile.project}{time.time()}".encode()).hexdigest()[:8],
         "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "project":   app_profile.project,
-        "target":    target,
-        "status":    status,
+        "project": app_profile.project,
+        "target": target,
+        "status": status,
         "duration_s": round(time.time() - t0, 1),
-        "attempts":  attempt,
-        "via":       via,
+        "attempts": attempt,
+        "via": via,
     }
     if err_msg:
         entry["error"] = err_msg[:500]
@@ -547,18 +569,18 @@ def auto_cmd(
         raise typer.Exit(1)
 
 
-def _attempt_rollback(target: str, profile: "DeployProfile", console) -> None:  # type: ignore[type-arg]
+def _attempt_rollback(target: str, profile: DeployProfile, console) -> None:  # type: ignore[type-arg]
     """Best-effort rollback to the last known-good state for *target*."""
     import subprocess  # noqa: PLC0415
 
     rollback_cmds: dict[str, list[list[str]]] = {
-        "docker":         [["docker", "compose", "down"], ["docker", "compose", "up", "-d"]],
+        "docker": [["docker", "compose", "down"], ["docker", "compose", "up", "-d"]],
         "docker-compose": [["docker", "compose", "down"], ["docker", "compose", "up", "-d"]],
-        "kubernetes":     [["kubectl", "rollout", "undo", f"deployment/{profile.project}"]],
-        "helm":           [["helm", "rollback", profile.project, "0"]],
-        "fly.io":         [["flyctl", "deploy", "--strategy", "canary", "--rollback"]],
-        "cloud-run":      [],  # gcloud revisions need prior revision name — skip silently
-        "railway":        [["railway", "rollback"]],
+        "kubernetes": [["kubectl", "rollout", "undo", f"deployment/{profile.project}"]],
+        "helm": [["helm", "rollback", profile.project, "0"]],
+        "fly.io": [["flyctl", "deploy", "--strategy", "canary", "--rollback"]],
+        "cloud-run": [],  # gcloud revisions need prior revision name — skip silently
+        "railway": [["railway", "rollback"]],
     }
     cmds = rollback_cmds.get(target, [])
     if not cmds:
@@ -571,9 +593,10 @@ def _attempt_rollback(target: str, profile: "DeployProfile", console) -> None:  
             console.print(f"  [yellow]Rollback step failed: {exc}[/yellow]")
 
 
-def _resolve_ambiguity(profile: "DeployProfile", llm, console) -> None:  # type: ignore[type-arg]
+def _resolve_ambiguity(profile: DeployProfile, llm, console) -> None:  # type: ignore[type-arg]
     """Inline C1 resolution — updates profile in-place."""
     import json as _json  # noqa: PLC0415
+
     system = (
         "You are a deployment expert. Deterministic pattern matching found multiple valid answers. "
         "Read the code context and determine which answer is actually correct. "
@@ -590,11 +613,16 @@ def _resolve_ambiguity(profile: "DeployProfile", llm, console) -> None:  # type:
         raw = llm.generate(prompt, system, max_tokens=256)
         clean = raw.strip().lstrip("```json").lstrip("```").rstrip("```").strip()
         refined = _json.loads(clean)
-        if "framework"   in refined: profile.framework   = refined["framework"]
-        if "entry_point" in refined: profile.entry_point = refined["entry_point"]
-        if "port"        in refined: profile.port        = int(refined["port"])
+        if "framework" in refined:
+            profile.framework = refined["framework"]
+        if "entry_point" in refined:
+            profile.entry_point = refined["entry_point"]
+        if "port" in refined:
+            profile.port = int(refined["port"])
         profile.ai_refined = True
         profile.ambiguity.needs_ai = False
-        console.print(f"  [dim]Resolved: {refined.get('framework')} / {refined.get('entry_point')} / port {refined.get('port')}[/dim]")
+        console.print(
+            f"  [dim]Resolved: {refined.get('framework')} / {refined.get('entry_point')} / port {refined.get('port')}[/dim]"
+        )
     except Exception:  # noqa: BLE001
         pass  # silently fall through — ambiguity remains, not fatal

@@ -1,7 +1,8 @@
-﻿"""Pydantic configuration schema for zonny-helper."""
+"""Pydantic configuration schema for zonny-helper."""
+
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -11,6 +12,7 @@ class GeneralConfig(BaseModel):
 
 
 # â”€â”€ LLM provider configs â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 
 class AnthropicProviderConfig(BaseModel):
     api_key: str = ""
@@ -22,7 +24,7 @@ class OpenAIProviderConfig(BaseModel):
     api_key: str = ""
     model: str = "gpt-4o"
     max_tokens: int = 4096
-    base_url: Optional[str] = None  # for Azure or custom endpoints
+    base_url: str | None = None  # for Azure or custom endpoints
 
 
 class GeminiProviderConfig(BaseModel):
@@ -47,6 +49,7 @@ class LLMConfig(BaseModel):
 
 # â”€â”€ Git config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+
 class GitConfig(BaseModel):
     commit_style: Literal["conventional", "gitmoji", "plain"] = "conventional"
     auto_execute: bool = False
@@ -54,6 +57,7 @@ class GitConfig(BaseModel):
 
 
 # â”€â”€ Tree config â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 
 class DBPatternsConfig(BaseModel):
     sqlalchemy: bool = True
@@ -64,13 +68,19 @@ class DBPatternsConfig(BaseModel):
 
 
 class TreeConfig(BaseModel):
-    languages: List[str] = Field(
+    languages: list[str] = Field(
         default_factory=lambda: ["python", "javascript", "typescript", "java", "go"]
     )
-    ignore_patterns: List[str] = Field(
+    ignore_patterns: list[str] = Field(
         default_factory=lambda: [
-            "node_modules", ".venv", "__pycache__", "dist", "build",
-            ".git", "*.min.js", "*.min.css",
+            "node_modules",
+            ".venv",
+            "__pycache__",
+            "dist",
+            "build",
+            ".git",
+            "*.min.js",
+            "*.min.css",
         ]
     )
     max_file_size_kb: int = 500
@@ -103,10 +113,10 @@ class CloudflareTunnelConfig(BaseModel):
 
     enabled: bool = False
     tunnel_id: str = ""
-    token: str = ""         # CLOUDFLARE_TUNNEL_TOKEN env var or inline
-    hostname: str = ""      # e.g. "api.example.com"
+    token: str = ""  # CLOUDFLARE_TUNNEL_TOKEN env var or inline
+    hostname: str = ""  # e.g. "api.example.com"
     local_port: int = 8000  # must match the app's listen port
-    api_token: str = ""     # Cloudflare API token for DNS + ingress management
+    api_token: str = ""  # Cloudflare API token for DNS + ingress management
 
 
 class NginxConfig(BaseModel):
@@ -118,12 +128,12 @@ class NginxConfig(BaseModel):
 
     enabled: bool = False
     listen_port: int = 80
-    server_name: str = "_"       # catch-all by default
+    server_name: str = "_"  # catch-all by default
     proxy_pass_port: int = 8000  # must match the app's listen port
     ssl: bool = False
-    ssl_cert: str = ""           # path to PEM cert file
-    ssl_key: str = ""            # path to PEM key file
-    extra_directives: List[str] = Field(
+    ssl_cert: str = ""  # path to PEM cert file
+    ssl_key: str = ""  # path to PEM key file
+    extra_directives: list[str] = Field(
         default_factory=list,
         description="Raw nginx config lines appended inside the server{} block.",
     )
@@ -175,7 +185,7 @@ class DeployConfig(BaseModel):
     health_check_retries: int = 5
     auto_rollback: bool = True
     networking: NetworkingConfig = Field(default_factory=NetworkingConfig)
-    extras: Dict[str, Any] = Field(
+    extras: dict[str, Any] = Field(
         default_factory=dict,
         description=(
             "Arbitrary key-value store for custom integrations and settings. "
@@ -187,6 +197,7 @@ class DeployConfig(BaseModel):
 
 
 # ── Root config ───────────────────────────────────────────────────────────────
+
 
 class ZonnyConfig(BaseModel):
     general: GeneralConfig = Field(default_factory=GeneralConfig)

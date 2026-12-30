@@ -8,6 +8,7 @@ Language support (Phase 1 + Phase 2):
   rust, php, dotnet, dart, static
 Service types: web, worker, static, cron, multi (monorepo)
 """
+
 from __future__ import annotations
 
 import re
@@ -18,141 +19,154 @@ from zonny_core.deploy.profile import DBDependency, DeployProfile
 # ── Detection tables ───────────────────────────────────────────────────────────
 
 _LANG_SIGNALS: dict[str, list[str]] = {
-    "python":     ["requirements.txt", "setup.py", "setup.cfg", "pyproject.toml", "Pipfile"],
-    "node":       ["package.json"],
-    "java":       ["pom.xml", "build.gradle", "build.gradle.kts"],
-    "go":         ["go.mod"],
-    "ruby":       ["Gemfile"],
-    "rust":       ["Cargo.toml"],
-    "php":        ["composer.json"],
-    "dart":       ["pubspec.yaml"],
+    "python": ["requirements.txt", "setup.py", "setup.cfg", "pyproject.toml", "Pipfile"],
+    "node": ["package.json"],
+    "java": ["pom.xml", "build.gradle", "build.gradle.kts"],
+    "go": ["go.mod"],
+    "ruby": ["Gemfile"],
+    "rust": ["Cargo.toml"],
+    "php": ["composer.json"],
+    "dart": ["pubspec.yaml"],
     # dotnet: *.csproj / *.sln glob — detected specially in _detect_language
 }
 
 _FRAMEWORK_PATTERNS: dict[str, list[str]] = {
     # Python
-    "fastapi":    [r"from fastapi", r"import fastapi"],
-    "flask":      [r"from flask", r"import flask"],
-    "django":     [r"from django", r"import django", r"django.setup"],
+    "fastapi": [r"from fastapi", r"import fastapi"],
+    "flask": [r"from flask", r"import flask"],
+    "django": [r"from django", r"import django", r"django.setup"],
     # Node / TypeScript
-    "express":    [r"require\(['\"]express['\"]", r"from ['\"]express['\"]"],
-    "fastify":    [r"require\(['\"]fastify['\"]"],
-    "nextjs":     [r"next/app", r"next/router", r"from 'next'"],
-    "nuxt":       [r"from ['\"]nuxt", r"defineNuxtConfig"],
-    "svelte":     [r"from ['\"]svelte", r"SvelteKit"],
+    "express": [r"require\(['\"]express['\"]", r"from ['\"]express['\"]"],
+    "fastify": [r"require\(['\"]fastify['\"]"],
+    "nextjs": [r"next/app", r"next/router", r"from 'next'"],
+    "nuxt": [r"from ['\"]nuxt", r"defineNuxtConfig"],
+    "svelte": [r"from ['\"]svelte", r"SvelteKit"],
     # Java
-    "spring":     [r"@SpringBootApplication", r"import org\.springframework"],
+    "spring": [r"@SpringBootApplication", r"import org\.springframework"],
     # Go
-    "gin":        [r"github\.com/gin-gonic/gin", r'"gin"'],
-    "echo":       [r"github\.com/labstack/echo"],
+    "gin": [r"github\.com/gin-gonic/gin", r'"gin"'],
+    "echo": [r"github\.com/labstack/echo"],
     # Ruby
-    "rails":      [r"require ['\"]rails['\"]", r"Rails\.application"],
+    "rails": [r"require ['\"]rails['\"]", r"Rails\.application"],
     # Rust
-    "actix-web":  [r"actix_web", r"HttpServer::new"],
-    "axum":       [r"axum::", r"Router::new"],
-    "rocket":     [r"#\[macro_use\]\s*extern crate rocket", r"rocket::build"],
-    "warp":       [r"warp::", r"warp::Filter"],
+    "actix-web": [r"actix_web", r"HttpServer::new"],
+    "axum": [r"axum::", r"Router::new"],
+    "rocket": [r"#\[macro_use\]\s*extern crate rocket", r"rocket::build"],
+    "warp": [r"warp::", r"warp::Filter"],
     # PHP
-    "laravel":    [r"Illuminate\\\\", r"artisan", r"Laravel"],
-    "symfony":    [r"Symfony\\\\", r"symfony/framework-bundle"],
-    "wordpress":  [r"wp_enqueue", r"add_action", r"WP_Query"],
+    "laravel": [r"Illuminate\\\\", r"artisan", r"Laravel"],
+    "symfony": [r"Symfony\\\\", r"symfony/framework-bundle"],
+    "wordpress": [r"wp_enqueue", r"add_action", r"WP_Query"],
     # .NET
     "aspnetcore": [r"Microsoft\.AspNetCore", r"WebApplication\.Create", r"app\.MapGet"],
-    "blazor":     [r"@namespace.*Blazor", r"Microsoft\.AspNetCore\.Components"],
+    "blazor": [r"@namespace.*Blazor", r"Microsoft\.AspNetCore\.Components"],
     # Dart / Flutter
-    "flutter":    [r"package:flutter", r"runApp\("],
-    "shelf":      [r"package:shelf", r"shelf\.Response"],
+    "flutter": [r"package:flutter", r"runApp\("],
+    "shelf": [r"package:shelf", r"shelf\.Response"],
 }
 
 _PORT_PATTERNS = [
-    r"app\.listen\((\d+)",           # Express / Node
-    r"--port[= ](\d+)",              # uvicorn / gunicorn CLI
-    r"port\s*=\s*(\d+)",             # generic assignment
-    r"PORT\s*\|\|\s*(\d+)",          # process.env.PORT || 3000
-    r"server\.port\s*=\s*(\d+)",     # Spring
-    r"listen_addr.*:(\d+)",          # Go
-    r'\.bind\("[\d.]*:(\d+)"\)',     # Axum / Actix-web Rust
+    r"app\.listen\((\d+)",  # Express / Node
+    r"--port[= ](\d+)",  # uvicorn / gunicorn CLI
+    r"port\s*=\s*(\d+)",  # generic assignment
+    r"PORT\s*\|\|\s*(\d+)",  # process.env.PORT || 3000
+    r"server\.port\s*=\s*(\d+)",  # Spring
+    r"listen_addr.*:(\d+)",  # Go
+    r'\.bind\("[\d.]*:(\d+)"\)',  # Axum / Actix-web Rust
 ]
 
 # ── Service-type classification patterns ──────────────────────────────────────
 
 _WORKER_PATTERNS = [
     # Python
-    r"celery", r"from rq import", r"import rq", r"dramatiq", r"huey",
+    r"celery",
+    r"from rq import",
+    r"import rq",
+    r"dramatiq",
+    r"huey",
     # Node/TS
-    r"bullmq", r"bull\.Queue", r"amqplib", r"kafkajs",
+    r"bullmq",
+    r"bull\.Queue",
+    r"amqplib",
+    r"kafkajs",
     # Ruby
-    r"Sidekiq", r"sidekiq",
+    r"Sidekiq",
+    r"sidekiq",
 ]
 
 _CRON_PATTERNS = [
     # Python
-    r"apscheduler", r"schedule\.every", r"BackgroundScheduler",
+    r"apscheduler",
+    r"schedule\.every",
+    r"BackgroundScheduler",
     # Node/TS
-    r"node-cron", r"cron\.schedule", r"CronJob",
+    r"node-cron",
+    r"cron\.schedule",
+    r"CronJob",
     # General
-    r"cron_job", r"@Scheduled",
+    r"cron_job",
+    r"@Scheduled",
 ]
 
 _DB_SIGNALS: dict[str, dict[str, list[str]]] = {
     "python": {
         "postgresql": ["psycopg2", "asyncpg", "sqlalchemy", "databases"],
-        "mysql":      ["pymysql", "mysqlclient", "aiomysql"],
-        "mongodb":    ["pymongo", "motor", "mongoengine"],
-        "redis":      ["redis", "aioredis"],
-        "sqlite":     ["sqlite3"],
+        "mysql": ["pymysql", "mysqlclient", "aiomysql"],
+        "mongodb": ["pymongo", "motor", "mongoengine"],
+        "redis": ["redis", "aioredis"],
+        "sqlite": ["sqlite3"],
     },
     "node": {
         "postgresql": ["pg", "@prisma/client", "knex"],
-        "mysql":      ["mysql", "mysql2", "sequelize"],
-        "mongodb":    ["mongoose", "mongodb"],
-        "redis":      ["ioredis", "redis"],
+        "mysql": ["mysql", "mysql2", "sequelize"],
+        "mongodb": ["mongoose", "mongodb"],
+        "redis": ["ioredis", "redis"],
     },
 }
 
 _ORM_SIGNALS: dict[str, str] = {
-    "sqlalchemy":  "sqlalchemy",
-    "django-orm":  "django",
-    "prisma":      "prisma",
-    "sequelize":   "sequelize",
-    "mongoose":    "mongoose",
-    "gorm":        "gorm",
+    "sqlalchemy": "sqlalchemy",
+    "django-orm": "django",
+    "prisma": "prisma",
+    "sequelize": "sequelize",
+    "mongoose": "mongoose",
+    "gorm": "gorm",
 }
 
 _ENTRY_CANDIDATES: dict[str, list[str]] = {
-    "python":     ["main.py", "app.py", "server.py", "run.py", "manage.py"],
-    "node":       ["index.js", "server.js", "app.js", "main.js", "src/index.js"],
+    "python": ["main.py", "app.py", "server.py", "run.py", "manage.py"],
+    "node": ["index.js", "server.js", "app.js", "main.js", "src/index.js"],
     "typescript": ["src/index.ts", "index.ts", "src/main.ts", "main.ts", "src/app.ts"],
-    "java":       ["src/main/java", "Application.java"],
-    "go":         ["cmd/main.go", "main.go"],
-    "ruby":       ["config.ru", "app.rb"],
-    "rust":       ["src/main.rs", "src/lib.rs"],
-    "php":        ["public/index.php", "index.php", "artisan"],
-    "dotnet":     ["Program.cs", "Startup.cs"],
-    "dart":       ["bin/main.dart", "lib/main.dart", "web/main.dart"],
-    "static":     ["index.html"],
+    "java": ["src/main/java", "Application.java"],
+    "go": ["cmd/main.go", "main.go"],
+    "ruby": ["config.ru", "app.rb"],
+    "rust": ["src/main.rs", "src/lib.rs"],
+    "php": ["public/index.php", "index.php", "artisan"],
+    "dotnet": ["Program.cs", "Startup.cs"],
+    "dart": ["bin/main.dart", "lib/main.dart", "web/main.dart"],
+    "static": ["index.html"],
 }
 
 _RUNTIME_FILES: dict[str, str] = {
     ".python-version": "python",
-    ".nvmrc":          "node",
-    ".node-version":   "node",
+    ".nvmrc": "node",
+    ".node-version": "node",
 }
 
 _STATIC_DIRS = ["public", "dist", "static", "build", "assets"]
 
 _MEMORY_MAP = {
-    "python":     {"256MB": ["flask"], "512MB": ["fastapi", "django"], "1GB": ["spring"]},
-    "node":       {"256MB": ["express", "fastify"], "512MB": ["nextjs", "nuxt", "svelte"]},
+    "python": {"256MB": ["flask"], "512MB": ["fastapi", "django"], "1GB": ["spring"]},
+    "node": {"256MB": ["express", "fastify"], "512MB": ["nextjs", "nuxt", "svelte"]},
     "typescript": {"256MB": ["express", "fastify"], "512MB": []},
-    "java":       {"1GB": ["spring"]},
-    "go":         {"256MB": [], "128MB": ["gin", "echo"]},
-    "ruby":       {"512MB": ["rails"]},
-    "rust":       {"128MB": [], "256MB": ["actix-web", "axum", "rocket", "warp"]},
-    "php":        {"256MB": ["symfony"], "512MB": ["laravel"], "128MB": ["wordpress"]},
-    "dotnet":     {"512MB": ["aspnetcore"], "256MB": ["blazor"]},
-    "dart":       {"256MB": ["shelf"], "512MB": ["flutter"]},
-    "static":     {"64MB": []},
+    "java": {"1GB": ["spring"]},
+    "go": {"256MB": [], "128MB": ["gin", "echo"]},
+    "ruby": {"512MB": ["rails"]},
+    "rust": {"128MB": [], "256MB": ["actix-web", "axum", "rocket", "warp"]},
+    "php": {"256MB": ["symfony"], "512MB": ["laravel"], "128MB": ["wordpress"]},
+    "dotnet": {"512MB": ["aspnetcore"], "256MB": ["blazor"]},
+    "dart": {"256MB": ["shelf"], "512MB": ["flutter"]},
+    "static": {"64MB": []},
 }
 
 _TARGET_ORDER = ["docker", "docker-compose", "ecs-fargate", "kubernetes", "ec2", "lambda"]
@@ -160,9 +174,10 @@ _TARGET_ORDER = ["docker", "docker-compose", "ecs-fargate", "kubernetes", "ec2",
 
 # ── Public API ────────────────────────────────────────────────────────────────
 
+
 def scan(root: Path) -> DeployProfile:
     """Scan *root* directory and return a :class:`DeployProfile`.
-    
+
     This is DETERMINISTIC rule-based detection. It follows clear patterns
     and signal detection. When multiple equally valid answers exist
     (Condition 1: Ambiguity), the ambiguity flags are set and AI can
@@ -180,44 +195,44 @@ def scan(root: Path) -> DeployProfile:
         is True, run `zonny deploy refine` (requires zonny-ai) to disambiguate.
     """
     from zonny_core.deploy.profile import AmbiguityFlags  # noqa: PLC0415
-    
+
     root = root.resolve()
     all_text = _read_source_text(root)
 
-    language   = _detect_language(root)
-    runtime    = _detect_runtime(root, language)
-    
+    language = _detect_language(root)
+    runtime = _detect_runtime(root, language)
+
     # NEW: Detect ambiguity (Condition 1)
     framework, all_frameworks = _detect_framework(all_text)
     entry, all_entries = _detect_entry_point(root, language)
     port, all_ports = _detect_port(all_text, language, framework)
-    
+
     # Populate ambiguity flags
     ambiguity = AmbiguityFlags()
-    
+
     if len(all_frameworks) > 1:
         ambiguity.multiple_frameworks = all_frameworks
         ambiguity.needs_ai = True
-    
+
     if len(all_entries) > 1:
         ambiguity.multiple_entry_points = all_entries
         ambiguity.needs_ai = True
-    
+
     if len(all_ports) > 1:
         ambiguity.conflicting_ports = all_ports
         ambiguity.needs_ai = True
-    
+
     # If framework detection is weak, mark as uncertain
     if framework != "none" and all_text.count(framework) < 3:
         ambiguity.uncertain_framework = True
-    
-    build_cmd  = _detect_build_cmd(root, language)
-    start_cmd  = _detect_start_cmd(language, framework, entry, port)
-    databases  = _detect_databases(root, language, all_text)
-    env_vars   = _detect_env_vars(root, all_text)
+
+    build_cmd = _detect_build_cmd(root, language)
+    start_cmd = _detect_start_cmd(language, framework, entry, port)
+    databases = _detect_databases(root, language, all_text)
+    env_vars = _detect_env_vars(root, all_text)
     has_static = _detect_static(root)
-    memory     = _estimate_memory(language, framework)
-    targets    = _rank_targets(language, framework, databases)
+    memory = _estimate_memory(language, framework)
+    targets = _rank_targets(language, framework, databases)
 
     # Phase 2: service type + monorepo
     service_type = _detect_service_type(root, language, framework, all_text, port)
@@ -248,16 +263,28 @@ def scan(root: Path) -> DeployProfile:
 
 # ── Internal helpers ──────────────────────────────────────────────────────────
 
+
 def _read_source_text(root: Path, max_files: int = 50, max_bytes: int = 200_000) -> str:
     """Read a representative sample of the source into one big string."""
     parts: list[str] = []
     total = 0
     for ext in (".py", ".js", ".ts", ".java", ".go", ".rb", ".rs", ".php", ".cs", ".dart"):
         for f in root.rglob(f"*{ext}"):
-            if any(skip in f.parts for skip in (
-                "node_modules", ".git", "__pycache__", ".venv", "dist", "target",
-                "vendor", ".dart_tool", "obj", "bin",
-            )):
+            if any(
+                skip in f.parts
+                for skip in (
+                    "node_modules",
+                    ".git",
+                    "__pycache__",
+                    ".venv",
+                    "dist",
+                    "target",
+                    "vendor",
+                    ".dart_tool",
+                    "obj",
+                    "bin",
+                )
+            ):
                 continue
             try:
                 chunk = f.read_text(encoding="utf-8", errors="ignore")[:4000]
@@ -269,8 +296,14 @@ def _read_source_text(root: Path, max_files: int = 50, max_bytes: int = 200_000)
                 continue
     # Also include dependency manifests
     for manifest in (
-        "requirements.txt", "package.json", "pom.xml", "go.mod", "Gemfile",
-        "Cargo.toml", "composer.json", "pubspec.yaml",
+        "requirements.txt",
+        "package.json",
+        "pom.xml",
+        "go.mod",
+        "Gemfile",
+        "Cargo.toml",
+        "composer.json",
+        "pubspec.yaml",
     ):
         p = root / manifest
         if p.exists():
@@ -319,6 +352,7 @@ def _detect_runtime(root: Path, language: str) -> str:
         pj = root / "package.json"
         if pj.exists():
             import json
+
             try:
                 data = json.loads(pj.read_text())
                 engines = data.get("engines", {}).get("node", "")
@@ -353,6 +387,7 @@ def _detect_runtime(root: Path, language: str) -> str:
         comp = root / "composer.json"
         if comp.exists():
             import json  # noqa: PLC0415
+
             try:
                 data = json.loads(comp.read_text())
                 ver = data.get("require", {}).get("php", "")
@@ -382,6 +417,7 @@ def _detect_runtime(root: Path, language: str) -> str:
         pj = root / "package.json"
         if pj.exists():
             import json  # noqa: PLC0415
+
             try:
                 data = json.loads(pj.read_text())
                 engines = data.get("engines", {}).get("node", "")
@@ -398,10 +434,10 @@ def _detect_runtime(root: Path, language: str) -> str:
 
 def _detect_framework(text: str) -> tuple[str, list[str]]:
     """Detect framework, returning (primary, all_matches).
-    
+
     Returns:
         Tuple of (chosen_framework, list_of_all_detected_frameworks)
-        
+
     If multiple frameworks are detected, this is AMBIGUITY (Condition 1)
     and AI should disambiguate via `zonny deploy refine`.
     """
@@ -411,7 +447,7 @@ def _detect_framework(text: str) -> tuple[str, list[str]]:
             if re.search(pat, text, re.IGNORECASE):
                 matches.append(fw)
                 break  # One match per framework is enough
-    
+
     # Return first match as primary, but track all
     primary = matches[0] if matches else "none"
     return primary, matches
@@ -419,13 +455,13 @@ def _detect_framework(text: str) -> tuple[str, list[str]]:
 
 def _detect_entry_point(root: Path, language: str) -> tuple[str, list[str]]:
     """Detect entry point, returning (primary, all_candidates).
-    
+
     Multiple valid entry points = AMBIGUITY (Condition 1).
     AI can examine which one is actually imported/called.
     """
     candidates = _ENTRY_CANDIDATES.get(language, [])
     found = [c for c in candidates if (root / c).exists()]
-    
+
     # Return first found as primary, all found as candidates
     primary = found[0] if found else ""
     return primary, found
@@ -433,7 +469,7 @@ def _detect_entry_point(root: Path, language: str) -> tuple[str, list[str]]:
 
 def _detect_port(text: str, language: str, framework: str) -> tuple[int, list[int]]:
     """Detect port, returning (primary, all_detected_ports).
-    
+
     Multiple different port numbers = AMBIGUITY (Condition 1).
     Which one is actually used? AI can check app.listen() vs environment vars.
     """
@@ -446,19 +482,26 @@ def _detect_port(text: str, language: str, framework: str) -> tuple[int, list[in
                     found_ports.append(port)
             except (IndexError, ValueError):
                 pass
-    
+
     # Deduplicate while preserving order
     unique_ports = list(dict.fromkeys(found_ports))
-    
+
     if unique_ports:
         primary = unique_ports[0]
     else:
         # Framework defaults
-        defaults = {"fastapi": 8000, "flask": 5000, "django": 8000, "express": 3000,
-                    "fastify": 3000, "spring": 8080, "rails": 3000}
+        defaults = {
+            "fastapi": 8000,
+            "flask": 5000,
+            "django": 8000,
+            "express": 3000,
+            "fastify": 3000,
+            "spring": 8080,
+            "rails": 3000,
+        }
         primary = defaults.get(framework, 8080)
         unique_ports = [primary]
-    
+
     return primary, unique_ports
 
 
@@ -472,6 +515,7 @@ def _detect_build_cmd(root: Path, language: str) -> str:
         if (root / "package.json").exists():
             try:
                 import json  # noqa: PLC0415
+
                 data = json.loads((root / "package.json").read_text())
                 scripts = data.get("scripts", {})
                 if "build" in scripts:
@@ -524,7 +568,11 @@ def _detect_start_cmd(language: str, framework: str, entry: str, port: int) -> s
     if language == "go":
         return "./app"
     if language == "ruby":
-        return f"bundle exec rails server -p {port}" if framework == "rails" else f"bundle exec ruby {entry}"
+        return (
+            f"bundle exec rails server -p {port}"
+            if framework == "rails"
+            else f"bundle exec ruby {entry}"
+        )
     if language == "rust":
         proj_name = entry.split("/")[0] if "/" in entry else "app"
         return f"./target/release/{proj_name}"
@@ -563,12 +611,12 @@ def _detect_databases(root: Path, language: str, text: str) -> list[DBDependency
 def _detect_env_vars(root: Path, text: str) -> list[str]:
     """Collect environment variable names referenced in source code."""
     patterns = [
-        r'os\.getenv\(["\']([A-Z_]{2,})["\']',      # Python
-        r'os\.environ\[["\']([A-Z_]{2,})["\']',      # Python
-        r'process\.env\.([A-Z_]{2,})',                # Node.js
-        r'System\.getenv\("([A-Z_]{2,})"\)',          # Java
-        r'os\.Getenv\("([A-Z_]{2,})"\)',              # Go
-        r'ENV\[.([A-Z_]{2,}).\]',                    # Ruby
+        r'os\.getenv\(["\']([A-Z_]{2,})["\']',  # Python
+        r'os\.environ\[["\']([A-Z_]{2,})["\']',  # Python
+        r"process\.env\.([A-Z_]{2,})",  # Node.js
+        r'System\.getenv\("([A-Z_]{2,})"\)',  # Java
+        r'os\.Getenv\("([A-Z_]{2,})"\)',  # Go
+        r"ENV\[.([A-Z_]{2,}).\]",  # Ruby
     ]
     names: set[str] = set()
     for pat in patterns:
@@ -578,7 +626,7 @@ def _detect_env_vars(root: Path, text: str) -> list[str]:
     env_example = root / ".env.example"
     if env_example.exists():
         for line in env_example.read_text().splitlines():
-            m = re.match(r'^([A-Z_]{2,})\s*=', line.strip())
+            m = re.match(r"^([A-Z_]{2,})\s*=", line.strip())
             if m:
                 names.add(m.group(1))
 
@@ -624,19 +672,37 @@ def _rank_targets(language: str, framework: str, databases: list[DBDependency]) 
             targets.remove("lambda")
     return targets
 
+
 # ── Phase 2: service type + monorepo helpers ─────────────────────────────────
 
-_HTTP_FRAMEWORKS = frozenset({
-    "fastapi", "flask", "django", "express", "fastify", "nextjs",
-    "nuxt", "svelte", "spring", "gin", "echo", "rails",
-    "actix-web", "axum", "rocket", "warp",
-    "laravel", "symfony", "aspnetcore", "blazor", "shelf",
-})
+_HTTP_FRAMEWORKS = frozenset(
+    {
+        "fastapi",
+        "flask",
+        "django",
+        "express",
+        "fastify",
+        "nextjs",
+        "nuxt",
+        "svelte",
+        "spring",
+        "gin",
+        "echo",
+        "rails",
+        "actix-web",
+        "axum",
+        "rocket",
+        "warp",
+        "laravel",
+        "symfony",
+        "aspnetcore",
+        "blazor",
+        "shelf",
+    }
+)
 
 
-def _detect_service_type(
-    root: Path, language: str, framework: str, text: str, port: int
-) -> str:
+def _detect_service_type(root: Path, language: str, framework: str, text: str, port: int) -> str:
     """Return 'web' | 'worker' | 'static' | 'cron' | 'multi'."""
     # Monorepo wins first
     if _is_monorepo(root, language):
@@ -670,21 +736,25 @@ def _is_monorepo(root: Path, language: str) -> bool:  # noqa: ARG001
     directory itself has no manifest (bare monorepo root with sub-packages).
     """
     _ALL_MANIFESTS = [
-        "package.json", "pyproject.toml", "Cargo.toml",
-        "composer.json", "pubspec.yaml", "go.mod", "Gemfile",
+        "package.json",
+        "pyproject.toml",
+        "Cargo.toml",
+        "composer.json",
+        "pubspec.yaml",
+        "go.mod",
+        "Gemfile",
     ]
     _SKIP = {"node_modules", ".git", "__pycache__", ".venv", "dist", "build", "target"}
 
     def _has_app_manifest(d: Path) -> bool:
-        return (
-            any((d / m).exists() for m in _ALL_MANIFESTS)
-            or bool(list(d.glob("*.csproj")))
-        )
+        return any((d / m).exists() for m in _ALL_MANIFESTS) or bool(list(d.glob("*.csproj")))
 
     count = sum(
         1
         for d in root.iterdir()
-        if d.is_dir() and d.name not in _SKIP and not d.name.startswith(".")
+        if d.is_dir()
+        and d.name not in _SKIP
+        and not d.name.startswith(".")
         and _has_app_manifest(d)
     )
     return count >= 2
@@ -701,11 +771,7 @@ def _detect_monorepo_services(root: Path) -> list[DeployProfile]:
             continue
         # Must have at least one language signal to qualify as a service
         has_signal = (
-            any(
-                (subdir / sig).exists()
-                for signals in _LANG_SIGNALS.values()
-                for sig in signals
-            )
+            any((subdir / sig).exists() for signals in _LANG_SIGNALS.values() for sig in signals)
             or bool(list(subdir.glob("*.csproj")))
             or (subdir / "index.html").exists()
         )

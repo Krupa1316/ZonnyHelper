@@ -1,8 +1,9 @@
-﻿"""Git diff parser for zonny-helper.
+"""Git diff parser for zonny-helper.
 
 Converts raw ``git diff`` output into structured DiffFile objects that
 commands can inspect, summarise, and safely truncate before sending to LLMs.
 """
+
 from __future__ import annotations
 
 import re
@@ -171,7 +172,5 @@ def truncate_diff(raw: str, max_chars: int = 60_000) -> str:
     skipped = original_file_count - kept_file_count
 
     if skipped > 0:
-        truncated += (
-            f"\n\n[... diff truncated: {skipped} file(s) omitted to fit LLM context ...]"
-        )
+        truncated += f"\n\n[... diff truncated: {skipped} file(s) omitted to fit LLM context ...]"
     return truncated

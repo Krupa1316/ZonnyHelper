@@ -1,4 +1,4 @@
-﻿"""Configuration loader for zonny-helper.
+"""Configuration loader for zonny-helper.
 
 Merges configuration from four sources (lowest to highest priority):
   1. Built-in defaults
@@ -7,6 +7,7 @@ Merges configuration from four sources (lowest to highest priority):
   4. Environment variables  (ANTHROPIC_API_KEY, OPENAI_API_KEY, etc.)
   5. CLI overrides  (passed as dict from command callbacks)
 """
+
 from __future__ import annotations
 
 import os
@@ -75,10 +76,10 @@ def _env_overrides() -> dict:
 
     env_map = {
         "ANTHROPIC_API_KEY": ["llm", "anthropic", "api_key"],
-        "OPENAI_API_KEY":    ["llm", "openai",    "api_key"],
-        "GOOGLE_API_KEY":    ["llm", "gemini",    "api_key"],
-        "ZONNY_PROVIDER":    ["llm", "provider"],
-        "ZONNY_OUTPUT":      ["general", "output_format"],
+        "OPENAI_API_KEY": ["llm", "openai", "api_key"],
+        "GOOGLE_API_KEY": ["llm", "gemini", "api_key"],
+        "ZONNY_PROVIDER": ["llm", "provider"],
+        "ZONNY_OUTPUT": ["general", "output_format"],
     }
 
     for env_var, key_path in env_map.items():

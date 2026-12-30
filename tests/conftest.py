@@ -5,16 +5,17 @@ Provides:
   - `tmp_git_repo`: a temporary directory initialized as a git repository
   - `sample_config`: a ZonnyConfig with safe test defaults
 """
+
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Iterator
 
 import pytest
 
-from zonny_core.config.schema import ZonnyConfig
 from zonny_ai.llm.base import BaseLLMProvider
+from zonny_core.config.schema import ZonnyConfig
 
 
 class MockLLMProvider(BaseLLMProvider):
@@ -58,11 +59,15 @@ def tmp_git_repo(tmp_path: Path) -> Iterator[Path]:
     subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
     subprocess.run(
         ["git", "config", "user.email", "test@zonny.dev"],
-        cwd=str(tmp_path), check=True, capture_output=True,
+        cwd=str(tmp_path),
+        check=True,
+        capture_output=True,
     )
     subprocess.run(
         ["git", "config", "user.name", "Test User"],
-        cwd=str(tmp_path), check=True, capture_output=True,
+        cwd=str(tmp_path),
+        check=True,
+        capture_output=True,
     )
     yield tmp_path
 

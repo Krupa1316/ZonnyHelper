@@ -1,7 +1,6 @@
 """Unit tests for git/diff_parser.py."""
-from __future__ import annotations
 
-import pytest
+from __future__ import annotations
 
 from zonny_core.git.diff_parser import (
     DiffFile,
@@ -134,8 +133,8 @@ class TestDiffStats:
         files = parse_diff(TWO_FILE_DIFF)
         stats = diff_stats(files)
         assert stats["files_changed"] == 2
-        assert stats["additions"] == 2   # 2 in alpha, 0 in beta
-        assert stats["deletions"] == 2   # 1 in alpha, 1 in beta
+        assert stats["additions"] == 2  # 2 in alpha, 0 in beta
+        assert stats["deletions"] == 2  # 1 in alpha, 1 in beta
 
     def test_keys_present(self) -> None:
         stats = diff_stats([])

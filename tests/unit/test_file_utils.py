@@ -1,9 +1,8 @@
 """Unit tests for zonny_core.utils.file_utils."""
+
 from __future__ import annotations
 
 from pathlib import Path
-
-import pytest
 
 from zonny_core.utils.file_utils import find_files, matches_any, read_file_safe
 

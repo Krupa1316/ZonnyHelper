@@ -1,4 +1,5 @@
-﻿"""Rich console output helpers for zonny-helper CLI."""
+"""Rich console output helpers for zonny-helper CLI."""
+
 from __future__ import annotations
 
 import json
@@ -34,7 +35,9 @@ def info(message: str) -> None:
 
 def print_panel(content: str, title: str = "", border_style: str = "green") -> None:
     """Print content inside a Rich panel."""
-    console.print(Panel(content, title=f"[bold]{title}[/bold]" if title else "", border_style=border_style))
+    console.print(
+        Panel(content, title=f"[bold]{title}[/bold]" if title else "", border_style=border_style)
+    )
 
 
 def print_json(data: dict | list) -> None:

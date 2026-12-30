@@ -3,6 +3,7 @@
 All network I/O, subprocess calls, and psutil are mocked so tests run
 hermetically — no Docker daemon, no cloud, no external network needed.
 """
+
 from __future__ import annotations
 
 import json
@@ -25,8 +26,8 @@ from zonny_core.deploy.env_scanner import (
     scan_env,
 )
 
-
 # ── _detect_os ────────────────────────────────────────────────────────────────
+
 
 class TestDetectOs:
     def test_linux(self):
@@ -48,6 +49,7 @@ class TestDetectOs:
 
 # ── _detect_arch ──────────────────────────────────────────────────────────────
 
+
 class TestDetectArch:
     def test_x86_64(self):
         with patch("platform.machine", return_value="x86_64"):
@@ -67,6 +69,7 @@ class TestDetectArch:
 
 
 # ── _detect_ci ────────────────────────────────────────────────────────────────
+
 
 class TestDetectCi:
     def test_no_ci(self, monkeypatch):
@@ -114,6 +117,7 @@ class TestDetectCi:
 
 # ── _detect_tools ─────────────────────────────────────────────────────────────
 
+
 class TestDetectTools:
     def test_all_missing(self):
         with patch("shutil.which", return_value=None):
@@ -139,6 +143,7 @@ class TestDetectTools:
 
 # ── _check_docker_running ─────────────────────────────────────────────────────
 
+
 class TestCheckDockerRunning:
     def test_daemon_running(self):
         mock_result = MagicMock(returncode=0)
@@ -155,11 +160,14 @@ class TestCheckDockerRunning:
             assert _check_docker_running() is False
 
     def test_timeout(self):
-        with patch("subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="docker", timeout=3)):
+        with patch(
+            "subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="docker", timeout=3)
+        ):
             assert _check_docker_running() is False
 
 
 # ── _detect_k8s_context ───────────────────────────────────────────────────────
+
 
 class TestDetectK8sContext:
     def test_context_found(self):
@@ -182,11 +190,14 @@ class TestDetectK8sContext:
             assert _detect_k8s_context() is None
 
     def test_timeout(self):
-        with patch("subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="kubectl", timeout=5)):
+        with patch(
+            "subprocess.run", side_effect=subprocess.TimeoutExpired(cmd="kubectl", timeout=5)
+        ):
             assert _detect_k8s_context() is None
 
 
 # ── _detect_cloud ─────────────────────────────────────────────────────────────
+
 
 class TestDetectCloud:
     def test_local_no_imds(self, monkeypatch, tmp_path):
@@ -194,8 +205,10 @@ class TestDetectCloud:
         monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
         monkeypatch.delenv("GCLOUD_PROJECT", raising=False)
         monkeypatch.delenv("CLOUDSDK_CORE_PROJECT", raising=False)
-        with patch("os.path.exists", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._probe_url", return_value=False):
+        with (
+            patch("os.path.exists", return_value=False),
+            patch("zonny_core.deploy.env_scanner._probe_url", return_value=False),
+        ):
             ctx, aws, gcp, azure = _detect_cloud()
         assert ctx == "local"
         assert aws is None
@@ -215,9 +228,11 @@ class TestDetectCloud:
         def _probe(url, **kw):
             return "169.254.169.254" in url and "meta-data/instance-id" in url
 
-        with patch("os.path.exists", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._probe_url", side_effect=_probe), \
-             patch("zonny_core.deploy.env_scanner._fetch_text", return_value="us-east-1"):
+        with (
+            patch("os.path.exists", return_value=False),
+            patch("zonny_core.deploy.env_scanner._probe_url", side_effect=_probe),
+            patch("zonny_core.deploy.env_scanner._fetch_text", return_value="us-east-1"),
+        ):
             ctx, aws, gcp, azure = _detect_cloud()
         assert ctx == "aws-ec2"
         assert aws == "us-east-1"
@@ -233,9 +248,11 @@ class TestDetectCloud:
                 return True
             return False
 
-        with patch("os.path.exists", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._probe_url", side_effect=_probe), \
-             patch("zonny_core.deploy.env_scanner._fetch_text", return_value="my-gcp-project"):
+        with (
+            patch("os.path.exists", return_value=False),
+            patch("zonny_core.deploy.env_scanner._probe_url", side_effect=_probe),
+            patch("zonny_core.deploy.env_scanner._fetch_text", return_value="my-gcp-project"),
+        ):
             ctx, aws, gcp, azure = _detect_cloud()
         assert ctx == "gcp-gce"
         assert gcp == "my-gcp-project"
@@ -253,9 +270,11 @@ class TestDetectCloud:
                 return True
             return False
 
-        with patch("os.path.exists", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._probe_url", side_effect=_probe), \
-             patch("zonny_core.deploy.env_scanner._fetch_text", return_value=azure_response):
+        with (
+            patch("os.path.exists", return_value=False),
+            patch("zonny_core.deploy.env_scanner._probe_url", side_effect=_probe),
+            patch("zonny_core.deploy.env_scanner._fetch_text", return_value=azure_response),
+        ):
             ctx, aws, gcp, azure = _detect_cloud()
         assert ctx == "azure-vm"
         assert azure == "abc-123"
@@ -263,13 +282,16 @@ class TestDetectCloud:
 
 # ── _detect_resources ─────────────────────────────────────────────────────────
 
+
 class TestDetectResources:
     def test_psutil_available(self):
         mock_vm = MagicMock(total=16 * 1e9)
         mock_disk = MagicMock(free=100 * 1e9)
 
-        with patch("zonny_core.deploy.env_scanner._PSUTIL", True), \
-             patch("zonny_core.deploy.env_scanner.psutil") as mock_psutil:
+        with (
+            patch("zonny_core.deploy.env_scanner._PSUTIL", True),
+            patch("zonny_core.deploy.env_scanner.psutil") as mock_psutil,
+        ):
             mock_psutil.virtual_memory.return_value = mock_vm
             mock_psutil.cpu_count.return_value = 8
             mock_psutil.disk_usage.return_value = mock_disk
@@ -287,8 +309,10 @@ class TestDetectResources:
         assert disk == 0.0
 
     def test_psutil_exception_returns_zeros(self):
-        with patch("zonny_core.deploy.env_scanner._PSUTIL", True), \
-             patch("zonny_core.deploy.env_scanner.psutil") as mock_psutil:
+        with (
+            patch("zonny_core.deploy.env_scanner._PSUTIL", True),
+            patch("zonny_core.deploy.env_scanner.psutil") as mock_psutil,
+        ):
             mock_psutil.virtual_memory.side_effect = RuntimeError("fail")
             ram, cores, disk = _detect_resources()
         assert ram == 0.0
@@ -297,6 +321,7 @@ class TestDetectResources:
 
 
 # ── _infer_aws_region_from_az ─────────────────────────────────────────────────
+
 
 class TestInferAwsRegion:
     def test_strips_trailing_letter(self):
@@ -317,6 +342,7 @@ class TestInferAwsRegion:
 
 
 # ── EnvProfile serialisation ──────────────────────────────────────────────────
+
 
 class TestEnvProfileSerialisation:
     def _make_profile(self) -> EnvProfile:
@@ -359,32 +385,44 @@ class TestEnvProfileSerialisation:
 
 # ── scan_env integration ──────────────────────────────────────────────────────
 
+
 class TestScanEnv:
     """Integration-level: mock all I/O and assert scan_env() returns a populated EnvProfile."""
 
     def _patch_all(self, monkeypatch):
         """Remove all CI/cloud env vars and patch all I/O."""
-        for var in ("GITHUB_ACTIONS", "GITLAB_CI", "CIRCLECI", "CI",
-                    "CONTINUOUS_INTEGRATION", "AWS_DEFAULT_REGION",
-                    "GCLOUD_PROJECT", "CLOUDSDK_CORE_PROJECT"):
+        for var in (
+            "GITHUB_ACTIONS",
+            "GITLAB_CI",
+            "CIRCLECI",
+            "CI",
+            "CONTINUOUS_INTEGRATION",
+            "AWS_DEFAULT_REGION",
+            "GCLOUD_PROJECT",
+            "CLOUDSDK_CORE_PROJECT",
+        ):
             monkeypatch.delenv(var, raising=False)
 
     def test_returns_env_profile(self, monkeypatch):
         self._patch_all(monkeypatch)
-        with patch("shutil.which", return_value="/usr/bin/tool"), \
-             patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="minikube\n")), \
-             patch("os.path.exists", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._probe_url", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._PSUTIL", False):
+        with (
+            patch("shutil.which", return_value="/usr/bin/tool"),
+            patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="minikube\n")),
+            patch("os.path.exists", return_value=False),
+            patch("zonny_core.deploy.env_scanner._probe_url", return_value=False),
+            patch("zonny_core.deploy.env_scanner._PSUTIL", False),
+        ):
             result = scan_env()
         assert isinstance(result, EnvProfile)
 
     def test_cloud_context_local_when_no_imds(self, monkeypatch):
         self._patch_all(monkeypatch)
-        with patch("shutil.which", return_value=None), \
-             patch("os.path.exists", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._probe_url", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._PSUTIL", False):
+        with (
+            patch("shutil.which", return_value=None),
+            patch("os.path.exists", return_value=False),
+            patch("zonny_core.deploy.env_scanner._probe_url", return_value=False),
+            patch("zonny_core.deploy.env_scanner._PSUTIL", False),
+        ):
             result = scan_env()
         assert result.cloud_context == "local"
         assert result.docker_running is False
@@ -392,8 +430,10 @@ class TestScanEnv:
     def test_github_actions_context(self, monkeypatch):
         self._patch_all(monkeypatch)
         monkeypatch.setenv("GITHUB_ACTIONS", "true")
-        with patch("shutil.which", return_value=None), \
-             patch("zonny_core.deploy.env_scanner._PSUTIL", False):
+        with (
+            patch("shutil.which", return_value=None),
+            patch("zonny_core.deploy.env_scanner._PSUTIL", False),
+        ):
             result = scan_env()
         assert result.ci is True
         assert result.ci_provider == "github-actions"
@@ -405,11 +445,13 @@ class TestScanEnv:
         def _which(name):
             return "/usr/bin/docker" if name == "docker" else None
 
-        with patch("shutil.which", side_effect=_which), \
-             patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="")), \
-             patch("os.path.exists", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._probe_url", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._PSUTIL", False):
+        with (
+            patch("shutil.which", side_effect=_which),
+            patch("subprocess.run", return_value=MagicMock(returncode=0, stdout="")),
+            patch("os.path.exists", return_value=False),
+            patch("zonny_core.deploy.env_scanner._probe_url", return_value=False),
+            patch("zonny_core.deploy.env_scanner._PSUTIL", False),
+        ):
             result = scan_env()
         assert result.docker_running is True
 
@@ -418,11 +460,13 @@ class TestScanEnv:
         mock_vm = MagicMock(total=8 * 1e9)
         mock_disk = MagicMock(free=50 * 1e9)
 
-        with patch("shutil.which", return_value=None), \
-             patch("os.path.exists", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._probe_url", return_value=False), \
-             patch("zonny_core.deploy.env_scanner._PSUTIL", True), \
-             patch("zonny_core.deploy.env_scanner.psutil") as mock_psutil:
+        with (
+            patch("shutil.which", return_value=None),
+            patch("os.path.exists", return_value=False),
+            patch("zonny_core.deploy.env_scanner._probe_url", return_value=False),
+            patch("zonny_core.deploy.env_scanner._PSUTIL", True),
+            patch("zonny_core.deploy.env_scanner.psutil") as mock_psutil,
+        ):
             mock_psutil.virtual_memory.return_value = mock_vm
             mock_psutil.cpu_count.return_value = 4
             mock_psutil.disk_usage.return_value = mock_disk

@@ -1,17 +1,18 @@
-﻿"""Ollama local LLM provider for zonny-helper.
+"""Ollama local LLM provider for zonny-helper.
 
 Communicates with a locally-running Ollama server via its REST API.
 No API key is needed â€” just have `ollama serve` running and the model pulled.
 """
+
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
 import httpx
 
+from zonny_ai.llm.base import BaseLLMProvider
 from zonny_core.config.schema import OllamaProviderConfig
 from zonny_core.exceptions import LLMError, LLMProviderNotAvailable
-from zonny_ai.llm.base import BaseLLMProvider
 
 
 class OllamaProvider(BaseLLMProvider):
@@ -45,15 +46,13 @@ class OllamaProvider(BaseLLMProvider):
                 )
         except httpx.RequestError as exc:
             raise LLMProviderNotAvailable(
-                f"Cannot connect to Ollama at {self._config.host}. "
-                "Is `ollama serve` running?"
+                f"Cannot connect to Ollama at {self._config.host}. Is `ollama serve` running?"
             ) from exc
 
     def generate(self, prompt: str, system: str = "", max_tokens: int = 2048) -> str:
         if not self.available():
             raise LLMProviderNotAvailable(
-                f"Cannot connect to Ollama at {self._config.host}. "
-                "Is `ollama serve` running?"
+                f"Cannot connect to Ollama at {self._config.host}. Is `ollama serve` running?"
             )
         self._check_model_exists()
         payload: dict = {
@@ -81,8 +80,7 @@ class OllamaProvider(BaseLLMProvider):
         """Stream tokens from Ollama's generate endpoint."""
         if not self.available():
             raise LLMProviderNotAvailable(
-                f"Cannot connect to Ollama at {self._config.host}. "
-                "Is `ollama serve` running?"
+                f"Cannot connect to Ollama at {self._config.host}. Is `ollama serve` running?"
             )
         self._check_model_exists()
         payload: dict = {
@@ -95,7 +93,10 @@ class OllamaProvider(BaseLLMProvider):
             payload["system"] = system
         try:
             import json  # noqa: PLC0415
-            with httpx.stream("POST", f"{self._config.host}/api/generate", json=payload, timeout=180.0) as r:
+
+            with httpx.stream(
+                "POST", f"{self._config.host}/api/generate", json=payload, timeout=180.0
+            ) as r:
                 r.raise_for_status()
                 for line in r.iter_lines():
                     if line:

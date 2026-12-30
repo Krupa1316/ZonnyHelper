@@ -16,13 +16,12 @@ Tests cover:
       - snippet not found → False
       - multiple occurrences → only first replaced
 """
+
 from __future__ import annotations
 
 import json
 from pathlib import Path
 from unittest.mock import MagicMock
-
-import pytest
 
 from zonny_core.deploy.patcher import (
     DiagnosisResult,
@@ -32,8 +31,8 @@ from zonny_core.deploy.patcher import (
     classify_and_diagnose,
 )
 
-
 # ── Helpers ────────────────────────────────────────────────────────────────────
+
 
 def _mock_llm(response: str) -> MagicMock:
     llm = MagicMock()
@@ -81,6 +80,7 @@ def _unknown_json(**extra) -> str:
 
 # ── PatchSuggestion dataclass ──────────────────────────────────────────────────
 
+
 class TestPatchSuggestion:
     def test_fields_accessible(self) -> None:
         ps = PatchSuggestion(
@@ -95,6 +95,7 @@ class TestPatchSuggestion:
 
 
 # ── DiagnosisResult dataclass ──────────────────────────────────────────────────
+
 
 class TestDiagnosisResult:
     def test_no_patch_by_default(self) -> None:
@@ -117,6 +118,7 @@ class TestDiagnosisResult:
 
 
 # ── classify_and_diagnose ──────────────────────────────────────────────────────
+
 
 class TestClassifyAndDiagnose:
     def test_deployment_error_with_patch(self) -> None:
@@ -177,12 +179,14 @@ class TestClassifyAndDiagnose:
         assert "Port 8080" in result.explanation
 
     def test_patch_is_none_when_null_in_json(self) -> None:
-        payload = json.dumps({
-            "error_class": "deployment",
-            "explanation": "memory crash",
-            "fix_suggestion": "",
-            "patch": None,
-        })
+        payload = json.dumps(
+            {
+                "error_class": "deployment",
+                "explanation": "memory crash",
+                "fix_suggestion": "",
+                "patch": None,
+            }
+        )
         llm = _mock_llm(payload)
         result = classify_and_diagnose("OOMKilled", llm)
         assert result.patch is None
@@ -195,6 +199,7 @@ class TestClassifyAndDiagnose:
 
 
 # ── _diagnose_prompt ──────────────────────────────────────────────────────────
+
 
 class TestDiagnosePrompt:
     def test_includes_log(self) -> None:
@@ -213,6 +218,7 @@ class TestDiagnosePrompt:
 
 
 # ── apply_patch ───────────────────────────────────────────────────────────────
+
 
 class TestApplyPatch:
     def test_replace_mode(self, tmp_path: Path) -> None:
@@ -234,13 +240,13 @@ class TestApplyPatch:
 
     def test_append_mode(self, tmp_path: Path) -> None:
         f = tmp_path / "fly.toml"
-        f.write_text("[build]\n  builder = \"heroku/buildpacks:20\"\n")
+        f.write_text('[build]\n  builder = "heroku/buildpacks:20"\n')
 
         ps = PatchSuggestion(
             file="fly.toml",
             description="add memory",
             old_snippet="",
-            new_snippet="[vm]\n  memory = \"1gb\"",
+            new_snippet='[vm]\n  memory = "1gb"',
         )
         result = apply_patch(ps, tmp_path)
 

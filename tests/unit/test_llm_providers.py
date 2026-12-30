@@ -1,13 +1,14 @@
 """Unit tests for LLM provider abstraction."""
+
 from __future__ import annotations
 
 import pytest
 
 from tests.conftest import MockLLMProvider
-from zonny_core.config.schema import ZonnyConfig
-from zonny_core.exceptions import ZonnyConfigError
 from zonny_ai.llm.base import BaseLLMProvider
 from zonny_ai.llm.router import SUPPORTED_PROVIDERS, get_provider
+from zonny_core.config.schema import ZonnyConfig
+from zonny_core.exceptions import ZonnyConfigError
 
 
 class TestMockProvider:
@@ -44,9 +45,9 @@ class TestMockProvider:
 class TestRouter:
     def test_all_supported_providers_listed(self) -> None:
         assert "anthropic" in SUPPORTED_PROVIDERS
-        assert "openai"    in SUPPORTED_PROVIDERS
-        assert "gemini"    in SUPPORTED_PROVIDERS
-        assert "ollama"    in SUPPORTED_PROVIDERS
+        assert "openai" in SUPPORTED_PROVIDERS
+        assert "gemini" in SUPPORTED_PROVIDERS
+        assert "ollama" in SUPPORTED_PROVIDERS
 
     def test_unknown_provider_raises_config_error(self) -> None:
         config = ZonnyConfig()
@@ -57,12 +58,14 @@ class TestRouter:
         """get_provider with override='ollama' should return OllamaProvider even if config says anthropic."""
         config = ZonnyConfig()  # default provider is anthropic
         from zonny_ai.llm.providers.ollama import OllamaProvider  # noqa: PLC0415
+
         provider = get_provider(config, override="ollama")
         assert isinstance(provider, OllamaProvider)
 
     def test_anthropic_provider_instantiates(self) -> None:
         config = ZonnyConfig()
         from zonny_ai.llm.providers.anthropic import AnthropicProvider  # noqa: PLC0415
+
         provider = get_provider(config, override="anthropic")
         assert isinstance(provider, AnthropicProvider)
         assert provider.name().startswith("Anthropic")
@@ -70,6 +73,7 @@ class TestRouter:
     def test_openai_provider_instantiates(self) -> None:
         config = ZonnyConfig()
         from zonny_ai.llm.providers.openai import OpenAIProvider  # noqa: PLC0415
+
         provider = get_provider(config, override="openai")
         assert isinstance(provider, OpenAIProvider)
         assert provider.name().startswith("OpenAI")
@@ -93,9 +97,11 @@ class TestRouter:
         config.llm.openai.api_key = ""
         provider = get_provider(config, override="openai")
         assert provider.available() is False
+
     def test_gemini_provider_instantiates(self) -> None:
         config = ZonnyConfig()
         from zonny_ai.llm.providers.gemini import GeminiProvider  # noqa: PLC0415
+
         provider = get_provider(config, override="gemini")
         assert isinstance(provider, GeminiProvider)
         assert provider.name().startswith("Google Gemini")
@@ -117,7 +123,6 @@ class TestProviderCacheIntegration:
     """Verify providers read from / write to cache around API calls."""
 
     def test_anthropic_uses_cache_on_hit(self, tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-        from pathlib import Path  # noqa: PLC0415
         from unittest.mock import patch  # noqa: PLC0415
 
         cache_dir = tmp_path / "llm_cache"

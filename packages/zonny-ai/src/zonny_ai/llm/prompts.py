@@ -1,8 +1,9 @@
-﻿"""Shared LLM prompt templates for zonny-helper.
+"""Shared LLM prompt templates for zonny-helper.
 
 All prompts return a (system, user_prompt) tuple consumed by BaseLLMProvider.generate().
 Keeping prompts here makes them easy to tune without touching command logic.
 """
+
 from __future__ import annotations
 
 # â”€â”€ Git prompts â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -72,6 +73,7 @@ If the answer is not in the tree, say so clearly.
 
 
 # â”€â”€ Prompt builder functions â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
 
 def commit_prompt(diff: str, commit_type: str = "", scope: str = "") -> tuple[str, str]:
     """Build the system + user prompt for commit message generation."""

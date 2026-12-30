@@ -1,4 +1,4 @@
-﻿"""Git workflow commands â€” Typer sub-application (Phase 2 â€” Full Implementation).
+"""Git workflow commands â€” Typer sub-application (Phase 2 â€” Full Implementation).
 
 Four AI-powered commands that automate the most repetitive parts of a git
 workflow:
@@ -8,6 +8,7 @@ workflow:
   zonny git changelog  â€” Generate a CHANGELOG section from git log
   zonny git whybroke   â€” Diagnose a CI failure from logs + recent diff
 """
+
 from __future__ import annotations
 
 import json
@@ -16,9 +17,6 @@ from pathlib import Path
 import typer
 from rich.console import Console
 
-from zonny_core.config.loader import load_config
-from zonny_core.exceptions import GitError, LLMError, LLMProviderNotAvailable, ZonnyConfigError
-from zonny_core.git.diff_parser import truncate_diff
 from zonny_ai.llm.prompts import (
     changelog_prompt,
     commit_prompt,
@@ -26,6 +24,9 @@ from zonny_ai.llm.prompts import (
     whybroke_prompt,
 )
 from zonny_ai.llm.router import get_provider
+from zonny_core.config.loader import load_config
+from zonny_core.exceptions import GitError, LLMError, LLMProviderNotAvailable, ZonnyConfigError
+from zonny_core.git.diff_parser import truncate_diff
 from zonny_core.utils.git_utils import (
     get_branch_diff,
     get_log,
@@ -99,23 +100,33 @@ def _run_llm(llm, prompt: str, system: str, label: str) -> str:
 @app.command()
 def commit(
     dry_run: bool = typer.Option(
-        False, "--dry-run", "-n",
+        False,
+        "--dry-run",
+        "-n",
         help="Show the generated message but do NOT run `git commit`.",
     ),
     execute: bool = typer.Option(
-        False, "--execute", "-e",
+        False,
+        "--execute",
+        "-e",
         help="Automatically run `git commit -m <message>` after generating.",
     ),
     type_: str = typer.Option(
-        "", "--type", "-t",
+        "",
+        "--type",
+        "-t",
         help="Commit type hint (feat, fix, chore, docs, refactor, â€¦).",
     ),
     scope: str = typer.Option(
-        "", "--scope", "-s",
+        "",
+        "--scope",
+        "-s",
         help="Optional scope hint (e.g. 'payments', 'auth').",
     ),
     provider: str | None = typer.Option(  # noqa: UP007
-        None, "--provider", "-p",
+        None,
+        "--provider",
+        "-p",
         help="LLM provider override (anthropic | openai | gemini | ollama).",
     ),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON."),
@@ -175,15 +186,20 @@ def commit(
 @app.command()
 def pr(
     base: str = typer.Option(
-        "main", "--base", "-b",
+        "main",
+        "--base",
+        "-b",
         help="Base branch to diff against (default: main).",
     ),
     template: str | None = typer.Option(  # noqa: UP007
-        None, "--template",
+        None,
+        "--template",
         help="Path to a PR template file whose content is appended to the prompt.",
     ),
     provider: str | None = typer.Option(  # noqa: UP007
-        None, "--provider", "-p",
+        None,
+        "--provider",
+        "-p",
         help="LLM provider override.",
     ),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON."),
@@ -235,23 +251,31 @@ def pr(
 @app.command()
 def changelog(
     from_ref: str = typer.Option(
-        "", "--from",
+        "",
+        "--from",
         help="Start ref (tag or commit SHA, e.g. v0.1.0). Defaults to all commits.",
     ),
     to_ref: str = typer.Option(
-        "HEAD", "--to",
+        "HEAD",
+        "--to",
         help="End ref (default: HEAD).",
     ),
     format_: str = typer.Option(
-        "md", "--format", "-f",
+        "md",
+        "--format",
+        "-f",
         help="Output format: [bold]md[/bold] (default) | [bold]json[/bold].",
     ),
     output: str | None = typer.Option(  # noqa: UP007
-        None, "--output", "-o",
+        None,
+        "--output",
+        "-o",
         help="Write changelog to this file instead of printing to stdout.",
     ),
     provider: str | None = typer.Option(  # noqa: UP007
-        None, "--provider", "-p",
+        None,
+        "--provider",
+        "-p",
         help="LLM provider override.",
     ),
 ) -> None:
@@ -303,19 +327,26 @@ def changelog(
 @app.command()
 def whybroke(
     log: str | None = typer.Option(  # noqa: UP007
-        None, "--log", "-l",
+        None,
+        "--log",
+        "-l",
         help="Path to a CI log file to diagnose.",
     ),
     ci: str = typer.Option(
-        "github-actions", "--ci",
+        "github-actions",
+        "--ci",
         help="CI system label for context (github-actions | jenkins | circleci | â€¦).",
     ),
     include_diff: bool = typer.Option(
-        False, "--diff", "-d",
+        False,
+        "--diff",
+        "-d",
         help="Append the current staged diff as additional context.",
     ),
     provider: str | None = typer.Option(  # noqa: UP007
-        None, "--provider", "-p",
+        None,
+        "--provider",
+        "-p",
         help="LLM provider override.",
     ),
     json_output: bool = typer.Option(False, "--json", help="Output as JSON."),
@@ -367,11 +398,13 @@ def whybroke(
 
     # 4. Display
     if json_output:
-        print_json({
-            "diagnosis": diagnosis,
-            "log_file": str(log_path),
-            "ci": ci,
-            "provider": llm.name(),
-        })
+        print_json(
+            {
+                "diagnosis": diagnosis,
+                "log_file": str(log_path),
+                "ci": ci,
+                "provider": llm.name(),
+            }
+        )
     else:
         print_panel(diagnosis, title=f"CI Failure Diagnosis ({ci})", border_style="red")

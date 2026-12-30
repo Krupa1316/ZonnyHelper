@@ -1,4 +1,5 @@
-﻿"""File utility helpers for zonny-helper."""
+"""File utility helpers for zonny-helper."""
+
 from __future__ import annotations
 
 import fnmatch

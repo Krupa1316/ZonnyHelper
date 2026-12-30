@@ -1,13 +1,13 @@
 """Unit tests for zonny config commands."""
+
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 from typer.testing import CliRunner
 
-from zonny_core.config.commands import app, _GLOBAL_CONFIG_FILE, _GLOBAL_CONFIG_DIR
+from zonny_core.config.commands import app
 
 runner = CliRunner()
 
@@ -15,9 +15,9 @@ runner = CliRunner()
 @pytest.fixture(autouse=True)
 def _isolated_config(tmp_path: Path, monkeypatch):
     """Redirect config file to a tmp location for every test."""
-    fake_dir  = tmp_path / ".zonny_test"
+    fake_dir = tmp_path / ".zonny_test"
     fake_file = fake_dir / "config.toml"
-    monkeypatch.setattr("zonny_core.config.commands._GLOBAL_CONFIG_DIR",  fake_dir)
+    monkeypatch.setattr("zonny_core.config.commands._GLOBAL_CONFIG_DIR", fake_dir)
     monkeypatch.setattr("zonny_core.config.commands._GLOBAL_CONFIG_FILE", fake_file)
     yield fake_file
 

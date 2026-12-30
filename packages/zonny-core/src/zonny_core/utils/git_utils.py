@@ -1,18 +1,18 @@
-﻿"""Git utility functions for zonny-helper.
+"""Git utility functions for zonny-helper.
 
 Thin subprocess wrappers around commonly-used git commands.
 All functions raise GitError on non-zero exit codes.
 """
+
 from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from typing import Optional
 
 from zonny_core.exceptions import GitError
 
 
-def run_git(args: list[str], cwd: Optional[Path] = None) -> str:
+def run_git(args: list[str], cwd: Path | None = None) -> str:
     """Run a git command and return stdout as a string.
 
     Parameters
@@ -40,7 +40,7 @@ def run_git(args: list[str], cwd: Optional[Path] = None) -> str:
     return result.stdout
 
 
-def is_git_repo(cwd: Optional[Path] = None) -> bool:
+def is_git_repo(cwd: Path | None = None) -> bool:
     """Return True if the current (or given) directory is inside a git repo."""
     try:
         run_git(["rev-parse", "--git-dir"], cwd=cwd)
@@ -49,12 +49,12 @@ def is_git_repo(cwd: Optional[Path] = None) -> bool:
         return False
 
 
-def get_staged_diff(cwd: Optional[Path] = None) -> str:
+def get_staged_diff(cwd: Path | None = None) -> str:
     """Return the diff of staged (cached) changes."""
     return run_git(["diff", "--cached"], cwd=cwd)
 
 
-def get_branch_diff(base: str = "main", cwd: Optional[Path] = None) -> str:
+def get_branch_diff(base: str = "main", cwd: Path | None = None) -> str:
     """Return the diff between the given base branch and HEAD."""
     return run_git(["diff", f"{base}...HEAD"], cwd=cwd)
 
@@ -62,7 +62,7 @@ def get_branch_diff(base: str = "main", cwd: Optional[Path] = None) -> str:
 def get_log(
     from_ref: str = "",
     to_ref: str = "HEAD",
-    cwd: Optional[Path] = None,
+    cwd: Path | None = None,
 ) -> str:
     """Return the git log (oneline) for the given range."""
     args = ["log", "--oneline"]
@@ -71,12 +71,12 @@ def get_log(
     return run_git(args, cwd=cwd)
 
 
-def get_current_branch(cwd: Optional[Path] = None) -> str:
+def get_current_branch(cwd: Path | None = None) -> str:
     """Return the name of the current git branch."""
     return run_git(["rev-parse", "--abbrev-ref", "HEAD"], cwd=cwd).strip()
 
 
-def get_root(cwd: Optional[Path] = None) -> Path:
+def get_root(cwd: Path | None = None) -> Path:
     """Return the root directory of the git repository."""
     root = run_git(["rev-parse", "--show-toplevel"], cwd=cwd).strip()
     return Path(root)

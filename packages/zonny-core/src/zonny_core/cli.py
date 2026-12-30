@@ -1,14 +1,14 @@
-﻿"""zonny-core root CLI entry point.
+"""zonny-core root CLI entry point.
 
 Registers sub-command groups owned by zonny-core (deploy, git-diff, tree, config).
 When zonny-ai is also installed, it extends this app at import time via its
 entry-point hook, adding AI-powered commands to each group.
 """
+
 from __future__ import annotations
 
 import importlib
 import importlib.metadata
-from typing import Optional
 
 import typer
 from rich.console import Console
@@ -28,16 +28,17 @@ console = Console()
 
 # â”€â”€ Sub-app registration â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+
 def _register_core_commands() -> None:
-    from zonny_core.deploy.commands import app as deploy_app
     from zonny_core.config.commands import app as config_app
-    from zonny_core.tree.commands import app as tree_app
+    from zonny_core.deploy.commands import app as deploy_app
     from zonny_core.git.commands import app as git_app
+    from zonny_core.tree.commands import app as tree_app
 
     app.add_typer(deploy_app, name="deploy")
     app.add_typer(config_app, name="config")
-    app.add_typer(tree_app,   name="tree")
-    app.add_typer(git_app,    name="git")
+    app.add_typer(tree_app, name="tree")
+    app.add_typer(git_app, name="git")
 
 
 def _load_ai_extensions() -> None:
@@ -57,9 +58,10 @@ _load_ai_extensions()
 
 # â”€â”€ Root callbacks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+
 @app.callback()
 def main(
-    version: Optional[bool] = typer.Option(  # noqa: UP007
+    version: bool | None = typer.Option(  # noqa: UP007
         None,
         "--version",
         "-V",

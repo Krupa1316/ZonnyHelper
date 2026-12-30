@@ -1,4 +1,4 @@
-﻿"""Typed exception hierarchy for zonny-helper.
+"""Typed exception hierarchy for zonny-helper.
 
 All user-facing errors should be one of these types so that the CLI layer
 can catch them and render a consistent Rich error message.

@@ -9,16 +9,15 @@ Tests cover:
   - Retry count respected
   - Latency is recorded
 """
+
 from __future__ import annotations
 
-from unittest.mock import MagicMock, call, patch
-
-import pytest
+from unittest.mock import MagicMock, patch
 
 from zonny_core.deploy.health import HealthChecker, HealthResult
 
-
 # ── Fixtures ───────────────────────────────────────────────────────────────────
+
 
 def _make_response(status_code: int) -> MagicMock:
     r = MagicMock()
@@ -27,6 +26,7 @@ def _make_response(status_code: int) -> MagicMock:
 
 
 # ── HealthResult dataclass ─────────────────────────────────────────────────────
+
 
 class TestHealthResult:
     def test_fields_accessible(self) -> None:
@@ -43,6 +43,7 @@ class TestHealthResult:
 
 
 # ── HealthChecker.check() ──────────────────────────────────────────────────────
+
 
 class TestHealthCheckerCheck:
     def test_http_200_returns_success(self) -> None:
@@ -67,9 +68,7 @@ class TestHealthCheckerCheck:
     def test_http_500_triggers_retry_and_fails(self) -> None:
         """5xx responses should be retried; after all retries fail → success=False."""
         with patch("httpx.get", return_value=_make_response(500)) as mock_get:
-            result = HealthChecker().check(
-                "http://localhost:8000/health", retries=3, interval=0.0
-            )
+            result = HealthChecker().check("http://localhost:8000/health", retries=3, interval=0.0)
         assert result.success is False
         assert mock_get.call_count == 3
 
@@ -82,9 +81,7 @@ class TestHealthCheckerCheck:
     def test_connection_error_retried(self) -> None:
         """Connection refused should be retried."""
         with patch("httpx.get", side_effect=ConnectionError("refused")) as mock_get:
-            result = HealthChecker().check(
-                "http://localhost:8000/", retries=3, interval=0.0
-            )
+            result = HealthChecker().check("http://localhost:8000/", retries=3, interval=0.0)
         assert result.success is False
         assert result.error is not None
         assert mock_get.call_count == 3
@@ -126,6 +123,7 @@ class TestHealthCheckerCheck:
 
 
 # ── HealthChecker.smoke_test() ────────────────────────────────────────────────
+
 
 class TestSmokeTest:
     def test_smoke_test_constructs_localhost_url(self) -> None:
